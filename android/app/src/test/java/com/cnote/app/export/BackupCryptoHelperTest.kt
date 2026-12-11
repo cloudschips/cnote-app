@@ -3,6 +3,8 @@ package com.cnote.app.export
 import com.cnote.app.data.model.BackupDiaryItem
 import com.cnote.app.data.model.CnoteBackupManifest
 import com.cnote.app.data.model.DEFAULT_STICKER_SHORTCUTS
+import com.cnote.app.data.model.TagBoxStyleId
+import com.cnote.app.data.model.UsedTagRecord
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -33,12 +35,15 @@ class BackupCryptoHelperTest {
             multiColorIndex = 2,
             darkMode = true,
             stickerShortcuts = DEFAULT_STICKER_SHORTCUTS,
+            tagBoxStyle = TagBoxStyleId.RIBBON.wireId,
+            tagBoxColorHex = "#10B981",
+            usedTags = listOf(UsedTagRecord("日常", useCount = 3, lastUsedAt = 1000L)),
             diaries = listOf(
                 BackupDiaryItem(
                     id = "d-1",
                     entryDate = "2026-12-10",
                     title = "第一篇测试日记",
-                    moodEmoji = "😊",
+                    tags = listOf("日常", "旅行"),
                     locationName = "上海",
                     weatherIcon = "☀️",
                     weatherLabel = "晴 16°C",
@@ -79,6 +84,11 @@ class BackupCryptoHelperTest {
         assertEquals(2, restoredManifest.multiColorIndex)
         assertEquals(true, restoredManifest.darkMode)
         assertEquals(1, restoredManifest.diaries.size)
+        assertEquals(2, restoredManifest.diaries.first().tags.size)
+        assertEquals("日常", restoredManifest.diaries.first().tags.first())
+        assertEquals(TagBoxStyleId.RIBBON.wireId, restoredManifest.tagBoxStyle)
+        assertEquals("#10B981", restoredManifest.tagBoxColorHex)
+        assertEquals(1, restoredManifest.usedTags.size)
         assertEquals("leaves", restoredManifest.diaries.first().paperStyle)
         assertEquals(5, File(okDir, "media/sample.png").readBytes().size)
     }

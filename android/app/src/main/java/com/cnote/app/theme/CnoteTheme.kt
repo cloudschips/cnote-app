@@ -11,6 +11,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -212,7 +214,17 @@ object CnoteThemes : CnoteThemeProvider {
             MULTI_COLOR_PALETTES.size
         val p = MULTI_COLOR_PALETTES[safeIdx]
 
-        return if (darkMode) {
+        return if (themeId == AtmosphereEngine.THEME_ID_FOUR_SEASONS) {
+            val atm = AtmosphereEngine.resolve(
+                themeId = themeId,
+                seasonOverride = null,
+                periodOverride = null,
+                weatherOverride = null,
+                cachedWeatherWireId = null,
+                now = now
+            )
+            resolveFourSeasonsTheme(atm)
+        } else if (darkMode) {
             CnoteThemeSpec(
                 themeId = "multi_color",
                 paletteIndex = safeIdx,
@@ -256,6 +268,166 @@ object CnoteThemes : CnoteThemeProvider {
             )
         }
     }
+
+    private fun Color.toHexRgb(): String = String.format("#%06X", 0xFFFFFF and this.toArgb())
+
+    fun resolveFourSeasonsTheme(atm: AtmosphereState): CnoteThemeSpec {
+        val isDark = atm.isDark
+
+        // 1. Season base palette (restrained, natural editorial tones)
+        var primary: Color
+        var primaryContainer: Color
+        var onPrimaryContainer: Color
+        var background: Color
+        var surface: Color
+        var surfaceVariant: Color
+        var outline: Color
+
+        when (atm.season) {
+            SeasonType.SPRING -> if (isDark) {
+                primary = Color(0xFFF098B8)
+                primaryContainer = Color(0xFF3E2438)
+                onPrimaryContainer = Color(0xFFFFDCE8)
+                background = Color(0xFF141827)
+                surface = Color(0xFF1D2234)
+                surfaceVariant = Color(0xFF282E44)
+                outline = Color(0xFF3F4660)
+            } else {
+                primary = Color(0xFFB85174)
+                primaryContainer = Color(0xFFF8E0EA)
+                onPrimaryContainer = Color(0xFF521D32)
+                background = Color(0xFFF6F1F4)
+                surface = Color(0xFFFDF9FB)
+                surfaceVariant = Color(0xFFEDE2E8)
+                outline = Color(0xFFDCCCD5)
+            }
+
+            SeasonType.SUMMER -> if (isDark) {
+                primary = Color(0xFF56D4B8)
+                primaryContainer = Color(0xFF163B38)
+                onPrimaryContainer = Color(0xFFCCF5EB)
+                background = Color(0xFF0E1B24)
+                surface = Color(0xFF162632)
+                surfaceVariant = Color(0xFF203443)
+                outline = Color(0xFF344E60)
+            } else {
+                primary = Color(0xFF147D6A)
+                primaryContainer = Color(0xFFD6EFE8)
+                onPrimaryContainer = Color(0xFF0D4036)
+                background = Color(0xFFEDF5F3)
+                surface = Color(0xFFF8FCFB)
+                surfaceVariant = Color(0xFFDFECE8)
+                outline = Color(0xFFC5DBD5)
+            }
+
+            SeasonType.AUTUMN -> if (isDark) {
+                primary = Color(0xFFF0A468)
+                primaryContainer = Color(0xFF472B1E)
+                onPrimaryContainer = Color(0xFFFCE2CD)
+                background = Color(0xFF17151E)
+                surface = Color(0xFF221E29)
+                surfaceVariant = Color(0xFF302A37)
+                outline = Color(0xFF4A404F)
+            } else {
+                primary = Color(0xFFB85A2B)
+                primaryContainer = Color(0xFFF8E3D2)
+                onPrimaryContainer = Color(0xFF54220C)
+                background = Color(0xFFF6F0E9)
+                surface = Color(0xFFFDF9F3)
+                surfaceVariant = Color(0xFFECE0D3)
+                outline = Color(0xFFDBCAB8)
+            }
+
+            SeasonType.WINTER -> if (isDark) {
+                primary = Color(0xFF7CC4F8)
+                primaryContainer = Color(0xFF1B3450)
+                onPrimaryContainer = Color(0xFFDCF0FF)
+                background = Color(0xFF0F1726)
+                surface = Color(0xFF172233)
+                surfaceVariant = Color(0xFF223045)
+                outline = Color(0xFF354863)
+            } else {
+                primary = Color(0xFF2C6299)
+                primaryContainer = Color(0xFFDDECF9)
+                onPrimaryContainer = Color(0xFF133152)
+                background = Color(0xFFEDF2F8)
+                surface = Color(0xFFF9FBFE)
+                surfaceVariant = Color(0xFFE0E9F3)
+                outline = Color(0xFFC8D6E6)
+            }
+        }
+
+        // 2. DayPeriod lighting color grading (早晨 / 中午 / 下午 / 傍晚 / 夜间 / 凌晨)
+        when (atm.dayPeriod) {
+            DayPeriodType.MORNING -> {
+                // Soft rosy-peach sunrise warmth
+                surface = lerp(surface, Color(0xFFFFF5EC), 0.28f)
+                primaryContainer = lerp(primaryContainer, Color(0xFFFDE8D8), 0.24f)
+                primary = lerp(primary, Color(0xFFC86D4B), 0.16f)
+            }
+            DayPeriodType.NOON -> {
+                // Clean airy daylight clarity
+                surface = lerp(surface, Color(0xFFFAFDFF), 0.25f)
+                primaryContainer = lerp(primaryContainer, Color(0xFFE3F0FC), 0.16f)
+            }
+            DayPeriodType.AFTERNOON -> {
+                // Gentle golden sunlit warmth
+                surface = lerp(surface, Color(0xFFFBF3E4), 0.30f)
+                primaryContainer = lerp(primaryContainer, Color(0xFFF7E7CE), 0.22f)
+                primary = lerp(primary, Color(0xFFB9792E), 0.14f)
+            }
+            DayPeriodType.DUSK -> {
+                // Atmospheric sunset terracotta-plum harmony
+                surface = lerp(surface, Color(0xFFF6E7DF), 0.48f)
+                surfaceVariant = lerp(surfaceVariant, Color(0xFFEAD4CA), 0.42f)
+                background = lerp(background, Color(0xFFEDD8CE), 0.45f)
+                primaryContainer = lerp(primaryContainer, Color(0xFFF3D2C6), 0.48f)
+                onPrimaryContainer = Color(0xFF4F221C)
+                primary = lerp(primary, Color(0xFFC05343), 0.46f)
+                outline = lerp(outline, Color(0xFFD6B9AE), 0.45f)
+            }
+            DayPeriodType.NIGHT -> {
+                // Serene midnight indigo depth
+                surface = lerp(surface, Color(0xFF141E30), 0.32f)
+                background = lerp(background, Color(0xFF0C1424), 0.32f)
+            }
+            DayPeriodType.DAWN -> {
+                // Pre-dawn cool violet-indigo mist
+                surface = lerp(surface, Color(0xFF1B1E34), 0.38f)
+                surfaceVariant = lerp(surfaceVariant, Color(0xFF282B45), 0.35f)
+                background = lerp(background, Color(0xFF121526), 0.36f)
+                primary = lerp(primary, Color(0xFFB39DDB), 0.26f)
+                primaryContainer = lerp(primaryContainer, Color(0xFF2F2A4A), 0.35f)
+            }
+        }
+
+        // Note: Weather changes apply strictly to the atmospheric sky/background effects,
+        // keeping tab/card UI colors consistently anchored to Season x DayPeriod.
+
+        val onBg = if (isDark) Color(0xFFEDF2FA) else Color(0xFF1F242B)
+        val onSurfVar = if (isDark) Color(0xFFA6B2C6) else Color(0xFF5F6B7A)
+
+        return CnoteThemeSpec(
+            themeId = AtmosphereEngine.THEME_ID_FOUR_SEASONS,
+            paletteIndex = atm.season.ordinal,
+            paletteName = "四季·${atm.season.displayName}",
+            paletteEmoji = atm.season.emoji,
+            isDark = isDark,
+            primary = primary,
+            onPrimary = if (isDark) Color(0xFF0E1420) else Color.White,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            background = background,
+            surface = surface,
+            surfaceVariant = surfaceVariant,
+            onBackground = onBg,
+            onSurface = onBg,
+            onSurfaceVariant = onSurfVar,
+            outline = outline,
+            canvasBackgroundHex = "transparent",
+            accentHex = primary.toHexRgb()
+        )
+    }
 }
 
 val LocalCnoteThemeSpec = staticCompositionLocalOf { CnoteThemes.resolveTheme("multi_color", 0, false) }
@@ -265,10 +437,15 @@ fun CnoteTheme(
     themeId: String,
     paletteIndex: Int,
     darkMode: Boolean,
+    atmosphere: AtmosphereState = AtmosphereState(),
     content: @Composable () -> Unit
 ) {
-    val spec = CnoteThemes.resolveTheme(themeId, paletteIndex, darkMode)
-    val animSpec = tween<Color>(durationMillis = 360)
+    val spec = if (atmosphere.isActive) {
+        CnoteThemes.resolveFourSeasonsTheme(atmosphere)
+    } else {
+        CnoteThemes.resolveTheme(themeId, paletteIndex, darkMode)
+    }
+    val animSpec = tween<Color>(durationMillis = 480)
 
     val primary by animateColorAsState(spec.primary, animSpec, label = "primary")
     val onPrimary by animateColorAsState(spec.onPrimary, animSpec, label = "onPrimary")
@@ -312,7 +489,10 @@ fun CnoteTheme(
         )
     }
 
-    CompositionLocalProvider(LocalCnoteThemeSpec provides spec) {
+    CompositionLocalProvider(
+        LocalCnoteThemeSpec provides spec,
+        LocalCnoteAtmosphere provides atmosphere
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             content = content

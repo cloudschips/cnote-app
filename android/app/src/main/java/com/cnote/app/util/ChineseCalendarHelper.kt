@@ -1,5 +1,6 @@
 package com.cnote.app.util
 
+import com.cnote.app.theme.SeasonType
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -141,6 +142,47 @@ object ChineseCalendarHelper {
         }
         return null
     }
+
+    fun getSolarTermDate(year: Int, termIndex: Int): LocalDate {
+        val safeYear = year.coerceIn(1900, 2100)
+        val month = (termIndex / 2) + 1
+        val day = solarTermDayOfMonth(safeYear, termIndex)
+        return LocalDate.of(safeYear, month, day)
+    }
+
+    /**
+     * Resolves astronomical Chinese season strictly by the 24 Solar Terms:
+     * 立春..立夏 = SPRING, 立夏..立秋 = SUMMER, 立秋..立冬 = AUTUMN, 立冬..next 立春 = WINTER.
+     */
+    fun getSeasonBySolarTerm(date: LocalDate): SeasonType {
+        val year = date.year.coerceIn(1900, 2100)
+        val liChun = getSolarTermDate(year, 2)  // 立春
+        val liXia = getSolarTermDate(year, 8)   // 立夏
+        val liQiu = getSolarTermDate(year, 14)  // 立秋
+        val liDong = getSolarTermDate(year, 20) // 立冬
+        return when {
+            date.isBefore(liChun) -> SeasonType.WINTER
+            date.isBefore(liXia) -> SeasonType.SPRING
+            date.isBefore(liQiu) -> SeasonType.SUMMER
+            date.isBefore(liDong) -> SeasonType.AUTUMN
+            else -> SeasonType.WINTER
+        }
+    }
+
+    /**
+     * Returns the most recent (current) 24 Solar Term name for the given date.
+     */
+    fun getCurrentSolarTermName(date: LocalDate): String {
+        val year = date.year.coerceIn(1900, 2100)
+        for (i in SOLAR_TERMS.lastIndex downTo 0) {
+            if (!date.isBefore(getSolarTermDate(year, i))) {
+                return SOLAR_TERMS[i]
+            }
+        }
+        return SOLAR_TERMS.last() // 冬至 from previous December
+    }
+
+    fun getLunarDayOfMonth(date: LocalDate): Int = solarToLunar(date)?.day ?: 15
 
     private fun solarTermDayOfMonth(year: Int, termIndex: Int): Int {
         // Base epoch: 1900-01-06 02:05 UTC in milliseconds = -2208549300000L

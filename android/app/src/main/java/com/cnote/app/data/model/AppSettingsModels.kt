@@ -3,7 +3,7 @@ package com.cnote.app.data.model
 import kotlinx.serialization.Serializable
 
 enum class LockType(val wireId: String, val displayName: String) {
-    NONE("none", "关闭"),
+    NONE("none", "未设置密码"),
     PIN("pin", "数字密码"),
     PATTERN("pattern", "图案密码");
 
@@ -14,9 +14,9 @@ enum class LockType(val wireId: String, val displayName: String) {
 }
 
 val DEFAULT_QUICK_FONTS: List<QuickFontShortcut> = listOf(
-    QuickFontShortcut("CnoteKai", "楷体", "🖋️"),
-    QuickFontShortcut("CnoteSong", "宋体", "✏️"),
-    QuickFontShortcut("CnoteHei", "黑体", "🖊️")
+    QuickFontShortcut("CnoteKai", "楷体", "🖋️", fontSize = 16, textColor = "", highlightColor = ""),
+    QuickFontShortcut("CnoteSong", "宋体", "✏️", fontSize = 16, textColor = "", highlightColor = ""),
+    QuickFontShortcut("CnoteHei", "黑体", "🖊️", fontSize = 16, textColor = "", highlightColor = "")
 )
 
 val DEFAULT_STICKER_SHORTCUTS: List<String> = listOf(
@@ -42,11 +42,22 @@ data class AppSettingsState(
     val hasSecurityAnswer: Boolean = false,
     val titleFontFamily: String = "CnoteSong",
     val bodyFontFamily: String = "CnoteHei",
+    val defaultIndentChars: Int = 4,
+    val autoFetchLocationWeather: Boolean = false,
     val quickFonts: List<QuickFontShortcut> = DEFAULT_QUICK_FONTS,
     val stickerShortcuts: List<String> = DEFAULT_STICKER_SHORTCUTS,
     val stickerDefaults: Map<String, StickerStyleConfig> = StickerPresetId.entries.associate {
         it.wireId to it.defaultStyle()
-    }
+    },
+    val lastMapLat: Double? = null,
+    val lastMapLon: Double? = null,
+    val tagBoxStyle: TagBoxStyleId = TagBoxStyleId.TAG,
+    val tagBoxColorHex: String = "",
+    val seasonOverride: String? = null,
+    val periodOverride: String? = null,
+    val weatherOverride: String? = null,
+    val cachedWeatherWireId: String? = null,
+    val cachedWeatherAt: Long = 0L
 )
 
 @Serializable
@@ -54,7 +65,7 @@ data class BackupDiaryItem(
     val id: String,
     val entryDate: String,
     val title: String,
-    val moodEmoji: String = "",
+    val tags: List<String> = emptyList(),
     val locationName: String = "",
     val weatherIcon: String = "",
     val weatherLabel: String = "",
@@ -81,7 +92,7 @@ data class BackupFontItem(
 
 @Serializable
 data class CnoteBackupManifest(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAt: Long,
     val nickname: String,
     val avatarEmoji: String? = null,
@@ -89,6 +100,9 @@ data class CnoteBackupManifest(
     val multiColorIndex: Int = 0,
     val darkMode: Boolean = false,
     val stickerShortcuts: List<String> = DEFAULT_STICKER_SHORTCUTS,
+    val tagBoxStyle: String = TagBoxStyleId.TAG.wireId,
+    val tagBoxColorHex: String = "",
+    val usedTags: List<UsedTagRecord> = emptyList(),
     val diaries: List<BackupDiaryItem>,
     val customFonts: List<BackupFontItem> = emptyList()
 )

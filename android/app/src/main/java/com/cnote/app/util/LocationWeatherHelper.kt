@@ -5,6 +5,7 @@ import android.content.Context
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import com.cnote.app.theme.AtmosphereWeather
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -25,6 +26,25 @@ data class WeatherOption(
 )
 
 object LocationWeatherHelper {
+
+    const val CHENGDU_LAT = 30.5728
+    const val CHENGDU_LON = 104.0668
+
+    /**
+     * Extracts concise city name for compact title-bar display while preserving full detail in DB.
+     */
+    fun extractCityDisplay(fullLocation: String): String {
+        val trimmed = fullLocation.trim()
+        if (trimmed.isEmpty()) return ""
+        val parts = trimmed.split("·", " ", ",", "，").map { it.trim() }.filter { it.isNotEmpty() }
+        // Prefer segment ending in 市 / 州 / 盟 / 地区
+        parts.firstOrNull {
+            it.endsWith("市") || it.endsWith("自治州") || it.endsWith("地区")
+        }?.let { return it }
+        // Regex match for XX市 inside full address string
+        Regex("""[\u4e00-\u9fa5]{2,8}市""").find(trimmed)?.value?.let { return it }
+        return parts.firstOrNull()?.take(6) ?: trimmed.take(6)
+    }
 
     val WEATHER_OPTIONS: List<WeatherOption> = listOf(
         WeatherOption("☀️", "晴"),
@@ -100,6 +120,35 @@ object LocationWeatherHelper {
                 WeatherOption(base.icon, label)
             }.getOrNull()
         }
+
+    suspend fun fetchAtmosphereWeatherByCoords(lat: Double, lon: Double): AtmosphereWeather? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlStr =
+                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=weather_code,wind_speed_10m&timezone=auto"
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    requestMethod = "GET"
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val current = JSONObject(body).getJSONObject("current")
+                val code = current.optInt("weather_code", 0)
+                val windSpeed = current.optDouble("wind_speed_10m", 0.0)
+                mapWmoToAtmosphereWeather(code, windSpeed)
+            }.getOrNull()
+        }
+
+    fun mapWmoToAtmosphereWeather(code: Int, windSpeedKmh: Double = 0.0): AtmosphereWeather = when (code) {
+        95, 96, 99 -> AtmosphereWeather.THUNDER
+        71, 73, 75, 77, 85, 86 -> AtmosphereWeather.SNOW
+        51, 53, 55, 61, 63, 65, 80, 81, 82 -> AtmosphereWeather.RAIN
+        45, 48 -> AtmosphereWeather.FOG
+        3 -> if (windSpeedKmh >= 26.0) AtmosphereWeather.WINDY else AtmosphereWeather.OVERCAST
+        1, 2 -> if (windSpeedKmh >= 26.0) AtmosphereWeather.WINDY else AtmosphereWeather.CLOUDY
+        0 -> if (windSpeedKmh >= 28.0) AtmosphereWeather.WINDY else AtmosphereWeather.CLEAR
+        else -> AtmosphereWeather.CLOUDY
+    }
 
     private fun mapWmoCode(code: Int): WeatherOption = when (code) {
         0 -> WeatherOption("☀️", "晴")

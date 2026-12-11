@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.cnote.app.data.model.AppSettingsState
@@ -15,6 +17,8 @@ import com.cnote.app.data.model.LockType
 import com.cnote.app.data.model.QuickFontShortcut
 import com.cnote.app.data.model.StickerPresetId
 import com.cnote.app.data.model.StickerStyleConfig
+import com.cnote.app.data.model.TagBoxStyleId
+import com.cnote.app.data.model.TagCatalog
 import com.cnote.app.security.SecurityVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -63,9 +67,20 @@ class SettingsRepository(
             hasSecurityAnswer = securityVault.hasSecurityAnswer(),
             titleFontFamily = prefs[KEY_TITLE_FONT] ?: "CnoteSong",
             bodyFontFamily = prefs[KEY_BODY_FONT] ?: "CnoteHei",
+            defaultIndentChars = prefs[KEY_DEFAULT_INDENT] ?: 4,
+            autoFetchLocationWeather = prefs[KEY_AUTO_FETCH_LOC_WEATHER] ?: false,
             quickFonts = quickFonts.take(3),
             stickerShortcuts = shortcuts.take(3),
-            stickerDefaults = defaultStickerMap + storedDefaults
+            stickerDefaults = defaultStickerMap + storedDefaults,
+            lastMapLat = prefs[KEY_LAST_MAP_LAT],
+            lastMapLon = prefs[KEY_LAST_MAP_LON],
+            tagBoxStyle = TagBoxStyleId.fromWireId(prefs[KEY_TAG_BOX_STYLE]),
+            tagBoxColorHex = TagCatalog.normalizeOptionalHex(prefs[KEY_TAG_BOX_COLOR]),
+            seasonOverride = prefs[KEY_SEASON_OVERRIDE]?.takeIf { it.isNotBlank() },
+            periodOverride = prefs[KEY_PERIOD_OVERRIDE]?.takeIf { it.isNotBlank() },
+            weatherOverride = prefs[KEY_WEATHER_OVERRIDE]?.takeIf { it.isNotBlank() },
+            cachedWeatherWireId = prefs[KEY_CACHED_WEATHER]?.takeIf { it.isNotBlank() },
+            cachedWeatherAt = prefs[KEY_CACHED_WEATHER_AT] ?: 0L
         )
     }
 
@@ -132,6 +147,67 @@ class SettingsRepository(
 
     suspend fun updateBodyFont(cssFamily: String) {
         context.settingsDataStore.edit { it[KEY_BODY_FONT] = cssFamily }
+    }
+
+    suspend fun updateDefaultIndentChars(chars: Int) {
+        context.settingsDataStore.edit { it[KEY_DEFAULT_INDENT] = if (chars == 4) 4 else if (chars == 2) 2 else 0 }
+    }
+
+    suspend fun updateAutoFetchLocationWeather(enabled: Boolean) {
+        context.settingsDataStore.edit { it[KEY_AUTO_FETCH_LOC_WEATHER] = enabled }
+    }
+
+    suspend fun updateLastMapCoords(lat: Double, lon: Double) {
+        context.settingsDataStore.edit {
+            it[KEY_LAST_MAP_LAT] = lat
+            it[KEY_LAST_MAP_LON] = lon
+        }
+    }
+
+    suspend fun updateTagBoxStyle(style: TagBoxStyleId) {
+        context.settingsDataStore.edit { it[KEY_TAG_BOX_STYLE] = style.wireId }
+    }
+
+    suspend fun updateTagBoxColorHex(colorHex: String) {
+        context.settingsDataStore.edit {
+            it[KEY_TAG_BOX_COLOR] = TagCatalog.normalizeOptionalHex(colorHex)
+        }
+    }
+
+    suspend fun updateSeasonOverride(wireId: String?) {
+        context.settingsDataStore.edit {
+            if (wireId.isNullOrBlank()) it.remove(KEY_SEASON_OVERRIDE)
+            else it[KEY_SEASON_OVERRIDE] = wireId
+        }
+    }
+
+    suspend fun updatePeriodOverride(wireId: String?) {
+        context.settingsDataStore.edit {
+            if (wireId.isNullOrBlank()) it.remove(KEY_PERIOD_OVERRIDE)
+            else it[KEY_PERIOD_OVERRIDE] = wireId
+        }
+    }
+
+    suspend fun updateWeatherOverride(wireId: String?) {
+        context.settingsDataStore.edit {
+            if (wireId.isNullOrBlank()) it.remove(KEY_WEATHER_OVERRIDE)
+            else it[KEY_WEATHER_OVERRIDE] = wireId
+        }
+    }
+
+    suspend fun resetAllAtmosphereOverrides() {
+        context.settingsDataStore.edit {
+            it.remove(KEY_SEASON_OVERRIDE)
+            it.remove(KEY_PERIOD_OVERRIDE)
+            it.remove(KEY_WEATHER_OVERRIDE)
+        }
+    }
+
+    suspend fun saveCachedAtmosphereWeather(wireId: String, fetchedAt: Long = System.currentTimeMillis()) {
+        context.settingsDataStore.edit {
+            it[KEY_CACHED_WEATHER] = wireId
+            it[KEY_CACHED_WEATHER_AT] = fetchedAt
+        }
     }
 
     suspend fun updateQuickFonts(shortcuts: List<QuickFontShortcut>) {
@@ -225,8 +301,19 @@ class SettingsRepository(
         private val KEY_SECURITY_HINT = stringPreferencesKey("security_hint")
         private val KEY_TITLE_FONT = stringPreferencesKey("title_font")
         private val KEY_BODY_FONT = stringPreferencesKey("body_font")
+        private val KEY_DEFAULT_INDENT = intPreferencesKey("default_indent_chars")
+        private val KEY_AUTO_FETCH_LOC_WEATHER = booleanPreferencesKey("auto_fetch_loc_weather")
         private val KEY_QUICK_FONTS = stringPreferencesKey("quick_fonts")
         private val KEY_STICKER_SHORTCUTS = stringPreferencesKey("sticker_shortcuts")
         private val KEY_STICKER_DEFAULTS = stringPreferencesKey("sticker_defaults")
+        private val KEY_LAST_MAP_LAT = doublePreferencesKey("last_map_lat")
+        private val KEY_LAST_MAP_LON = doublePreferencesKey("last_map_lon")
+        private val KEY_TAG_BOX_STYLE = stringPreferencesKey("tag_box_style")
+        private val KEY_TAG_BOX_COLOR = stringPreferencesKey("tag_box_color")
+        private val KEY_SEASON_OVERRIDE = stringPreferencesKey("season_override")
+        private val KEY_PERIOD_OVERRIDE = stringPreferencesKey("period_override")
+        private val KEY_WEATHER_OVERRIDE = stringPreferencesKey("weather_override")
+        private val KEY_CACHED_WEATHER = stringPreferencesKey("cached_atmosphere_weather")
+        private val KEY_CACHED_WEATHER_AT = longPreferencesKey("cached_atmosphere_weather_at")
     }
 }

@@ -1,9 +1,10 @@
 package com.cnote.app.ui.editor
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Typeface
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
@@ -22,6 +23,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,11 +45,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -80,20 +82,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
+import com.cnote.app.data.local.DiaryDraftManager
+import com.cnote.app.data.local.DiaryDraftPayload
 import com.cnote.app.data.local.DiaryEntity
 import com.cnote.app.data.local.MediaStorageManager
 import com.cnote.app.data.local.UserFontEntity
@@ -103,8 +113,15 @@ import com.cnote.app.data.model.EditorSnapshot
 import com.cnote.app.data.model.PaperStyleId
 import com.cnote.app.data.model.StickerPresetId
 import com.cnote.app.data.model.StickerStyleConfig
+import com.cnote.app.data.model.TagBoxStyleId
+import com.cnote.app.data.model.TagCatalog
+import com.cnote.app.data.model.UsedTagRecord
+import com.cnote.app.theme.LocalCnoteAtmosphere
 import com.cnote.app.theme.LocalCnoteThemeSpec
+import com.cnote.app.ui.components.TagPickerDialog
+import com.cnote.app.ui.components.WheelDatePickerDialog
 import com.cnote.app.util.AudioVoiceManager
+import com.cnote.app.util.LocationWeatherHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -113,7 +130,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.json.JSONObject
-import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -131,6 +148,18 @@ private data class FontBridgeItem(
     val url: String
 )
 
+@Serializable
+private data class ReadHeaderBridgePayload(
+    val title: String,
+    val date: String,
+    val tags: List<String>,
+    val tagBoxStyle: String,
+    val tagBoxColorHex: String,
+    val locationCity: String,
+    val weatherIcon: String,
+    val titleFontFamily: String
+)
+
 private val FONT_SIZE_LEVELS = listOf(13, 15, 16, 19, 22)
 private val PAPER_WIDTH_OPTIONS = listOf(380 to "紧凑", 420 to "标准", 480 to "宽幅")
 
@@ -138,11 +167,19 @@ private val PAPER_WIDTH_OPTIONS = listOf(380 to "紧凑", 420 to "标准", 480 t
 @Composable
 fun DiaryEditorScreen(
     diary: DiaryEntity,
+    startInEditMode: Boolean,
+    isNewlyCreated: Boolean,
     settings: AppSettingsState,
     fonts: List<UserFontEntity>,
+    usedTags: List<UsedTagRecord>,
     mediaStorage: MediaStorageManager,
+    draftManager: DiaryDraftManager,
     onSaveDiary: suspend (DiaryEntity) -> Unit,
+    onDiscardNewDiary: suspend (String) -> Unit,
     onImportImage: suspend (Uri) -> String,
+    onSaveLastMapCoords: (Double, Double) -> Unit,
+    onUpdateTagBoxStyle: (TagBoxStyleId) -> Unit,
+    onUpdateTagBoxColorHex: (String) -> Unit,
     onExportPdf: suspend (Bitmap, String, String?) -> Unit,
     onShowMessage: (String) -> Unit,
     onNavigateBack: () -> Unit
@@ -150,30 +187,67 @@ fun DiaryEditorScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val themeSpec = LocalCnoteThemeSpec.current
+    val atmosphere = LocalCnoteAtmosphere.current
     val json = remember { Json { ignoreUnknownKeys = true } }
     val audioManager = remember { AudioVoiceManager(context) }
     val playingAudioId by audioManager.playingAudioId.collectAsState()
 
-    var title by remember(diary.id) { mutableStateOf(diary.title) }
-    var moodEmoji by remember(diary.id) { mutableStateOf(diary.moodEmoji) }
-    var locationName by remember(diary.id) { mutableStateOf(diary.locationName) }
-    var weatherIcon by remember(diary.id) { mutableStateOf(diary.weatherIcon) }
-    var weatherLabel by remember(diary.id) { mutableStateOf(diary.weatherLabel) }
-    var paperStyle by remember(diary.id) { mutableStateOf(PaperStyleId.fromWireId(diary.paperStyle)) }
-    var paperWidth by remember(diary.id) { mutableIntStateOf(diary.paperWidth.coerceIn(360, 520)) }
+    // Check crash/uncommitted draft on open
+    val restoredDraft = remember(diary.id) { draftManager.loadDraft(diary.id) }
+    var isEditMode by remember(diary.id) { mutableStateOf(startInEditMode || restoredDraft != null) }
+    var hasUnsavedChanges by remember(diary.id) { mutableStateOf(restoredDraft != null) }
+    var hasEverCommittedToDb by remember(diary.id) { mutableStateOf(!isNewlyCreated) }
 
-    var latestDiary by remember(diary.id) { mutableStateOf(diary) }
-    var wordCount by remember(diary.id) { mutableIntStateOf(diary.wordCount) }
-    var saveStatusText by remember { mutableStateOf("已保存") }
+    var entryDate by remember(diary.id) {
+        mutableStateOf(restoredDraft?.entryDate?.ifBlank { diary.entryDate } ?: diary.entryDate)
+    }
+    var title by remember(diary.id) { mutableStateOf(restoredDraft?.title ?: diary.title) }
+    var tags by remember(diary.id) {
+        mutableStateOf(TagCatalog.decodeTags(restoredDraft?.tagsJson ?: diary.tagsJson))
+    }
+    var locationName by remember(diary.id) { mutableStateOf(restoredDraft?.locationName ?: diary.locationName) }
+    var weatherIcon by remember(diary.id) { mutableStateOf(restoredDraft?.weatherIcon ?: diary.weatherIcon) }
+    var weatherLabel by remember(diary.id) { mutableStateOf(restoredDraft?.weatherLabel ?: diary.weatherLabel) }
+    var paperStyle by remember(diary.id) {
+        mutableStateOf(PaperStyleId.fromWireId(restoredDraft?.paperStyle ?: diary.paperStyle))
+    }
+    var paperWidth by remember(diary.id) {
+        mutableIntStateOf((restoredDraft?.paperWidth ?: diary.paperWidth).coerceIn(360, 520))
+    }
+
+    var workingDiary by remember(diary.id) {
+        mutableStateOf(
+            if (restoredDraft != null) {
+                diary.copy(
+                    entryDate = restoredDraft.entryDate.ifBlank { diary.entryDate },
+                    title = restoredDraft.title,
+                    tagsJson = restoredDraft.tagsJson,
+                    locationName = restoredDraft.locationName,
+                    weatherIcon = restoredDraft.weatherIcon,
+                    weatherLabel = restoredDraft.weatherLabel,
+                    paperStyle = restoredDraft.paperStyle,
+                    paperWidth = restoredDraft.paperWidth,
+                    contentJson = restoredDraft.contentJson,
+                    plainTextPreview = restoredDraft.plainTextPreview,
+                    wordCount = restoredDraft.wordCount,
+                    coverImageFileName = restoredDraft.coverImageFileName
+                )
+            } else {
+                diary
+            }
+        )
+    }
 
     var selectionState by remember { mutableStateOf(EditorSelectionState()) }
     var activePanel by remember { mutableStateOf(EditorSubPanel.NONE) }
 
     var showTopMoreMenu by remember { mutableStateOf(false) }
     var showPdfExportDialog by remember { mutableStateOf(false) }
+    var showUnsavedExitDialog by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
 
-    var showMoodDialog by remember { mutableStateOf(false) }
+    var showDateDialog by remember { mutableStateOf(false) }
+    var showTagDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
     var showWeatherDialog by remember { mutableStateOf(false) }
     var showVoiceRecorderDialog by remember { mutableStateOf(false) }
@@ -184,20 +258,59 @@ fun DiaryEditorScreen(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isEditorReady by remember { mutableStateOf(false) }
 
-    // Load default title FontFamily from built-in assets or imported user fonts
-    val titleComposeFont = remember(settings.titleFontFamily, fonts) {
-        val fontEntity = fonts.firstOrNull { it.cssFamilyName == settings.titleFontFamily }
-        runCatching {
-            val tf = when {
-                fontEntity == null -> Typeface.createFromAsset(context.assets, "fonts/CnoteSong.ttf")
-                fontEntity.isBuiltIn -> Typeface.createFromAsset(context.assets, "fonts/${fontEntity.fileName}")
-                else -> {
-                    val f = File(mediaStorage.userFontsDir, fontEntity.fileName)
-                    if (f.exists()) Typeface.createFromFile(f) else Typeface.DEFAULT
+    LaunchedEffect(restoredDraft) {
+        if (restoredDraft != null) {
+            onShowMessage("已恢复草稿")
+        }
+    }
+
+    // Auto-fetch location & weather when creating a new diary if enabled in Editor Settings
+    val autoFetchPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            scope.launch {
+                val loc = LocationWeatherHelper.fetchCurrentLocation(context)
+                if (loc != null) {
+                    if (locationName.isBlank()) locationName = loc.displayName
+                    onSaveLastMapCoords(loc.latitude, loc.longitude)
+                    val w = LocationWeatherHelper.fetchWeatherByCoords(loc.latitude, loc.longitude)
+                    if (w != null && weatherIcon.isBlank()) {
+                        weatherIcon = w.icon
+                        weatherLabel = w.label
+                    }
                 }
             }
-            FontFamily(tf)
-        }.getOrDefault(FontFamily.Default)
+        }
+    }
+
+    LaunchedEffect(diary.id, isNewlyCreated, settings.autoFetchLocationWeather) {
+        if (isNewlyCreated && restoredDraft == null && settings.autoFetchLocationWeather) {
+            val hasPerm = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasPerm) {
+                val loc = LocationWeatherHelper.fetchCurrentLocation(context)
+                if (loc != null) {
+                    if (locationName.isBlank()) locationName = loc.displayName
+                    onSaveLastMapCoords(loc.latitude, loc.longitude)
+                    val w = LocationWeatherHelper.fetchWeatherByCoords(loc.latitude, loc.longitude)
+                    if (w != null && weatherIcon.isBlank()) {
+                        weatherIcon = w.icon
+                        weatherLabel = w.label
+                    }
+                }
+            } else {
+                autoFetchPermLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    )
+                )
+            }
+        }
     }
 
     fun evalJs(script: String) {
@@ -210,7 +323,7 @@ fun DiaryEditorScreen(
         evalJs("window.CnoteEditor && window.CnoteEditor.execCommand($cmdQuoted, $payloadArg);")
     }
 
-    fun syncFontsToWebView() {
+    fun syncFontsAndDefaultsToWebView() {
         if (!isEditorReady) return
         val customFontsPayload = fonts.filter { !it.isBuiltIn }.map { f ->
             FontBridgeItem(
@@ -224,6 +337,7 @@ fun DiaryEditorScreen(
         evalJs("window.CnoteEditor && window.CnoteEditor.registerFonts($encoded);")
         val bodyFontQuoted = JSONObject.quote(settings.bodyFontFamily)
         evalJs("window.CnoteEditor && window.CnoteEditor.setDefaultBodyFont($bodyFontQuoted);")
+        evalJs("window.CnoteEditor && window.CnoteEditor.setDefaultIndent(${settings.defaultIndentChars});")
     }
 
     fun syncThemeToWebView() {
@@ -238,9 +352,28 @@ fun DiaryEditorScreen(
         evalJs("window.CnoteEditor && window.CnoteEditor.setPaperConfig($styleQ, $width, $preserveInk);")
     }
 
+    fun syncReadHeaderToWebView() {
+        if (!isEditorReady) return
+        val payload = json.encodeToString(
+            ReadHeaderBridgePayload(
+                title = title,
+                date = entryDate,
+                tags = tags,
+                tagBoxStyle = settings.tagBoxStyle.wireId,
+                tagBoxColorHex = settings.tagBoxColorHex,
+                locationCity = LocationWeatherHelper.extractCityDisplay(locationName),
+                weatherIcon = weatherIcon,
+                titleFontFamily = settings.titleFontFamily
+            )
+        )
+        val arg = JSONObject.quote(payload)
+        evalJs("window.CnoteEditor && window.CnoteEditor.setReadHeader($arg);")
+    }
+
     fun buildCurrentDiary(base: DiaryEntity): DiaryEntity = base.copy(
+        entryDate = entryDate,
         title = title,
-        moodEmoji = moodEmoji,
+        tagsJson = TagCatalog.encodeTags(tags),
         locationName = locationName,
         weatherIcon = weatherIcon,
         weatherLabel = weatherLabel,
@@ -248,7 +381,27 @@ fun DiaryEditorScreen(
         paperWidth = paperWidth
     )
 
-    suspend fun flushAndSaveLatest(): DiaryEntity {
+    fun persistCrashDraft(entity: DiaryEntity) {
+        draftManager.saveDraft(
+            DiaryDraftPayload(
+                diaryId = entity.id,
+                entryDate = entity.entryDate,
+                title = entity.title,
+                tagsJson = entity.tagsJson,
+                locationName = entity.locationName,
+                weatherIcon = entity.weatherIcon,
+                weatherLabel = entity.weatherLabel,
+                paperStyle = entity.paperStyle,
+                paperWidth = entity.paperWidth,
+                contentJson = entity.contentJson,
+                plainTextPreview = entity.plainTextPreview,
+                wordCount = entity.wordCount,
+                coverImageFileName = entity.coverImageFileName
+            )
+        )
+    }
+
+    suspend fun snapshotLatestEntity(): DiaryEntity {
         val wv = webViewRef
         val updated = if (wv != null && isEditorReady) {
             val rawSnap = suspendCoroutine<String?> { cont ->
@@ -265,22 +418,52 @@ fun DiaryEditorScreen(
                 runCatching { json.decodeFromString<EditorSnapshot>(it) }.getOrNull()
             }
             if (snap != null) {
-                buildCurrentDiary(latestDiary).copy(
+                val latestTitle = snap.headerTitle ?: title
+                if (latestTitle != title) {
+                    title = latestTitle
+                }
+                buildCurrentDiary(workingDiary).copy(
+                    title = latestTitle,
                     contentJson = snap.contentJson,
                     plainTextPreview = snap.plainText.take(240),
                     wordCount = snap.wordCount,
                     coverImageFileName = mediaStorage.extractMediaFileNameFromUrl(snap.firstImageSrc)
                 )
             } else {
-                buildCurrentDiary(latestDiary)
+                buildCurrentDiary(workingDiary)
             }
         } else {
-            buildCurrentDiary(latestDiary)
+            buildCurrentDiary(workingDiary)
         }
-        latestDiary = updated
-        onSaveDiary(updated)
-        saveStatusText = "已保存"
+        workingDiary = updated
         return updated
+    }
+
+    suspend fun commitSave(exitEditMode: Boolean): DiaryEntity {
+        val latest = snapshotLatestEntity()
+        onSaveDiary(latest)
+        draftManager.clearDraft(latest.id)
+        hasUnsavedChanges = false
+        hasEverCommittedToDb = true
+        if (exitEditMode) {
+            isEditMode = false
+            activePanel = EditorSubPanel.NONE
+        }
+        return latest
+    }
+
+    fun requestExit() {
+        if (isEditMode && hasUnsavedChanges) {
+            showUnsavedExitDialog = true
+        } else if (isNewlyCreated && !hasEverCommittedToDb) {
+            scope.launch {
+                draftManager.clearDraft(diary.id)
+                onDiscardNewDiary(diary.id)
+                onNavigateBack()
+            }
+        } else {
+            onNavigateBack()
+        }
     }
 
     suspend fun capturePaperBitmap(): Bitmap? {
@@ -342,8 +525,27 @@ fun DiaryEditorScreen(
     LaunchedEffect(isEditorReady, themeSpec) {
         if (isEditorReady) syncThemeToWebView()
     }
-    LaunchedEffect(isEditorReady, fonts, settings.bodyFontFamily) {
-        if (isEditorReady) syncFontsToWebView()
+    LaunchedEffect(isEditorReady, fonts, settings.bodyFontFamily, settings.defaultIndentChars) {
+        if (isEditorReady) syncFontsAndDefaultsToWebView()
+    }
+    LaunchedEffect(isEditorReady, isEditMode) {
+        if (isEditorReady) {
+            syncReadHeaderToWebView()
+            evalJs("window.CnoteEditor && window.CnoteEditor.setReadOnly(${!isEditMode});")
+        }
+    }
+    LaunchedEffect(
+        isEditorReady,
+        title,
+        tags,
+        settings.tagBoxStyle,
+        settings.tagBoxColorHex,
+        locationName,
+        weatherIcon,
+        settings.titleFontFamily,
+        entryDate
+    ) {
+        if (isEditorReady) syncReadHeaderToWebView()
     }
     LaunchedEffect(isEditorReady, playingAudioId) {
         if (isEditorReady) {
@@ -352,27 +554,26 @@ fun DiaryEditorScreen(
         }
     }
 
-    // Auto-save header/paper metadata edits
-    LaunchedEffect(title, moodEmoji, locationName, weatherIcon, weatherLabel, paperStyle, paperWidth) {
-        val next = buildCurrentDiary(latestDiary)
-        if (next != latestDiary) {
-            saveStatusText = "保存中…"
+    // Auto-persist crash draft whenever metadata changes in edit mode
+    LaunchedEffect(entryDate, title, tags, locationName, weatherIcon, weatherLabel, paperStyle, paperWidth) {
+        if (!isEditMode) return@LaunchedEffect
+        val next = buildCurrentDiary(workingDiary)
+        if (next != workingDiary) {
+            workingDiary = next
+            hasUnsavedChanges = true
             delay(350)
-            latestDiary = next
-            onSaveDiary(next)
-            saveStatusText = "已保存"
+            persistCrashDraft(workingDiary)
         }
     }
 
-    BackHandler {
-        scope.launch {
-            flushAndSaveLatest()
-            onNavigateBack()
-        }
-    }
+    BackHandler { requestExit() }
 
     DisposableEffect(Unit) {
         onDispose {
+            // If abnormally disposed while editing with unsaved edits, ensure draft is safely on disk
+            if (isEditMode && hasUnsavedChanges) {
+                persistCrashDraft(buildCurrentDiary(workingDiary))
+            }
             audioManager.release()
             webViewRef?.destroy()
             webViewRef = null
@@ -389,7 +590,7 @@ fun DiaryEditorScreen(
                         val url = mediaStorage.toWebMediaUrl(fileName)
                         val payload = buildJsonObject {
                             put("src", url)
-                            put("width", 220)
+                            put("width", 200)
                             put("wrapMode", "block")
                         }.toString()
                         execEditorCommand("insertImage", payload)
@@ -400,49 +601,50 @@ fun DiaryEditorScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (atmosphere.isActive) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = if (atmosphere.isActive) {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
                 ),
                 navigationIcon = {
-                    IconButton(onClick = {
-                        scope.launch {
-                            flushAndSaveLatest()
-                            onNavigateBack()
-                        }
-                    }) {
+                    IconButton(onClick = { requestExit() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
-                title = {
-                    Column {
-                        Text(
-                            text = latestDiary.entryDate,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${wordCount}字 · $saveStatusText",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
+                title = {},
                 actions = {
-                    IconButton(
-                        onClick = { execEditorCommand("undo") },
-                        enabled = selectionState.canUndo
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
+                    if (isEditMode) {
+                        IconButton(
+                            onClick = { execEditorCommand("undo") },
+                            enabled = selectionState.canUndo
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
+                        }
+                        IconButton(
+                            onClick = { execEditorCommand("redo") },
+                            enabled = selectionState.canRedo
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null)
+                        }
+                        TextButton(onClick = {
+                            scope.launch {
+                                commitSave(exitEditMode = true)
+                                onShowMessage("已保存")
+                            }
+                        }) {
+                            Text("保存", fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        TextButton(onClick = { isEditMode = true }) {
+                            Text("编辑", fontWeight = FontWeight.SemiBold)
+                        }
                     }
-                    IconButton(
-                        onClick = { execEditorCommand("redo") },
-                        enabled = selectionState.canRedo
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null)
-                    }
+
                     Box {
                         IconButton(
                             onClick = { showTopMoreMenu = true },
@@ -473,99 +675,7 @@ fun DiaryEditorScreen(
                 .padding(innerPadding)
                 .imePadding()
         ) {
-            // Diary Header: [ Mood Emoji ] [ Title Input ] [ Location ] [ Weather ]
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Mood emoji before title (Req 13)
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                            .clickable { showMoodDialog = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = moodEmoji.ifBlank { "😊" },
-                            fontSize = 20.sp
-                        )
-                    }
-
-                    // Title input styled with user's configured Title Font
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (title.isEmpty()) {
-                            Text(
-                                text = "标题",
-                                style = TextStyle(
-                                    fontFamily = titleComposeFont,
-                                    fontSize = 18.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                )
-                            )
-                        }
-                        BasicTextField(
-                            value = title,
-                            onValueChange = { title = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                fontFamily = titleComposeFont,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    // Location chip after title (Req 12)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        modifier = Modifier.clickable { showLocationDialog = true }
-                    ) {
-                        Text(
-                            text = if (locationName.isNotBlank()) "📍${locationName.take(6)}" else "📍",
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
-                    }
-
-                    // Weather chip after title (Req 12)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        modifier = Modifier.clickable { showWeatherDialog = true }
-                    ) {
-                        Text(
-                            text = buildString {
-                                append(weatherIcon.ifBlank { "🌤️" })
-                                if (weatherLabel.isNotBlank()) {
-                                    append(" ")
-                                    append(weatherLabel.take(7))
-                                }
-                            },
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
-
-            // Fixed-Width Continuous Paper Canvas (Offline WebView)
+            // Fixed-Width Continuous Paper Canvas (unified stationery zones in both Edit & Reading modes)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -610,11 +720,16 @@ fun DiaryEditorScreen(
                                     post {
                                         isEditorReady = true
                                         syncThemeToWebView()
-                                        syncFontsToWebView()
+                                        syncFontsAndDefaultsToWebView()
                                         applyPaperToWebView(paperStyle, paperWidth, preserveInk = false)
-                                        val docArg = JSONObject.quote(latestDiary.contentJson)
+                                        syncReadHeaderToWebView()
+                                        val docArg = JSONObject.quote(workingDiary.contentJson)
                                         evaluateJavascript(
                                             "window.CnoteEditor && window.CnoteEditor.setDocument($docArg);",
+                                            null
+                                        )
+                                        evaluateJavascript(
+                                            "window.CnoteEditor && window.CnoteEditor.setReadOnly(${!isEditMode});",
                                             null
                                         )
                                     }
@@ -628,19 +743,16 @@ fun DiaryEditorScreen(
                                     firstImageSrc: String
                                 ) {
                                     post {
-                                        wordCount = words
-                                        saveStatusText = "保存中…"
-                                        val next = buildCurrentDiary(latestDiary).copy(
+                                        if (!isEditMode) return@post
+                                        val next = buildCurrentDiary(workingDiary).copy(
                                             contentJson = contentJson,
                                             plainTextPreview = plainText.take(240),
                                             wordCount = words,
                                             coverImageFileName = mediaStorage.extractMediaFileNameFromUrl(firstImageSrc)
                                         )
-                                        latestDiary = next
-                                        scope.launch {
-                                            onSaveDiary(next)
-                                            saveStatusText = "已保存"
-                                        }
+                                        workingDiary = next
+                                        hasUnsavedChanges = true
+                                        persistCrashDraft(next)
                                     }
                                 }
 
@@ -656,6 +768,7 @@ fun DiaryEditorScreen(
                                 @JavascriptInterface
                                 fun onRequestStickerSettings(stickerId: String, styleJson: String) {
                                     post {
+                                        if (!isEditMode) return@post
                                         val parsed = runCatching {
                                             json.decodeFromString<StickerStyleConfig>(styleJson)
                                         }.getOrDefault(StickerStyleConfig())
@@ -677,7 +790,45 @@ fun DiaryEditorScreen(
 
                                 @JavascriptInterface
                                 fun onPageHeightChanged(heightPx: Int) {
-                                    // Layout hook
+                                    // Layout callback
+                                }
+
+                                @JavascriptInterface
+                                fun onHeaderTitleChanged(nextTitle: String) {
+                                    post {
+                                        if (!isEditMode) return@post
+                                        if (title != nextTitle) {
+                                            title = nextTitle
+                                        }
+                                    }
+                                }
+
+                                @JavascriptInterface
+                                fun onRequestEditDate() {
+                                    post {
+                                        if (isEditMode) showDateDialog = true
+                                    }
+                                }
+
+                                @JavascriptInterface
+                                fun onRequestEditTags() {
+                                    post {
+                                        if (isEditMode) showTagDialog = true
+                                    }
+                                }
+
+                                @JavascriptInterface
+                                fun onRequestEditLocation() {
+                                    post {
+                                        if (isEditMode) showLocationDialog = true
+                                    }
+                                }
+
+                                @JavascriptInterface
+                                fun onRequestEditWeather() {
+                                    post {
+                                        if (isEditMode) showWeatherDialog = true
+                                    }
                                 }
                             }
 
@@ -689,229 +840,247 @@ fun DiaryEditorScreen(
                 )
             }
 
-            // Expandable detail sub-panels (only 1 open at a time, animated smoothly)
+            // Editing panels & compact 4-section toolbar (only shown in Edit Mode!)
             AnimatedVisibility(
-                visible = activePanel != EditorSubPanel.NONE,
+                visible = isEditMode,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
-                when (activePanel) {
-                    EditorSubPanel.STICKER -> StickerQuickChooserPanel(
-                        stickerDefaults = settings.stickerDefaults,
-                        onInsertSticker = { cfg ->
-                            activePanel = EditorSubPanel.NONE
-                            execEditorCommand("insertSticker", json.encodeToString(cfg))
-                        }
-                    )
-
-                    EditorSubPanel.FONT -> SimplifiedFontPanel(
-                        fonts = fonts,
-                        selection = selectionState,
-                        onToggleBold = { execEditorCommand("toggleBold") },
-                        onToggleItalic = { execEditorCommand("toggleItalic") },
-                        onSelectFontFamily = { family ->
-                            execEditorCommand("setFontFamily", buildJsonObject { put("fontFamily", family) }.toString())
-                        },
-                        onSelectFontSize = { sz ->
-                            execEditorCommand("setFontSize", buildJsonObject { put("fontSize", sz) }.toString())
-                        },
-                        onOpenTextColor = { showTextColorDialog = true },
-                        onOpenHighlightColor = { showHighlightColorDialog = true }
-                    )
-
-                    EditorSubPanel.FORMAT -> FormatSubPanel(
-                        selection = selectionState,
-                        onSelectIndent = { chars ->
-                            execEditorCommand("setIndentChars", buildJsonObject { put("chars", chars) }.toString())
-                        },
-                        onSelectAlign = { align ->
-                            execEditorCommand("setTextAlign", buildJsonObject { put("align", align) }.toString())
-                        }
-                    )
-
-                    EditorSubPanel.INSERT -> InsertSubPanel(
-                        onInsertImage = {
-                            activePanel = EditorSubPanel.NONE
-                            imagePicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    AnimatedVisibility(
+                        visible = activePanel != EditorSubPanel.NONE,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        when (activePanel) {
+                            EditorSubPanel.STICKER -> StickerQuickChooserPanel(
+                                stickerDefaults = settings.stickerDefaults,
+                                onInsertSticker = { cfg ->
+                                    activePanel = EditorSubPanel.NONE
+                                    execEditorCommand("insertSticker", json.encodeToString(cfg))
+                                }
                             )
-                        },
-                        onToggleBulletList = {
-                            activePanel = EditorSubPanel.NONE
-                            execEditorCommand("toggleBulletList")
-                        },
-                        onToggleOrderedList = {
-                            activePanel = EditorSubPanel.NONE
-                            execEditorCommand("toggleOrderedList")
-                        },
-                        onOpenVoiceRecorder = {
-                            activePanel = EditorSubPanel.NONE
-                            showVoiceRecorderDialog = true
+
+                            EditorSubPanel.FONT -> SimplifiedFontPanel(
+                                fonts = fonts,
+                                selection = selectionState,
+                                onToggleBold = { execEditorCommand("toggleBold") },
+                                onToggleItalic = { execEditorCommand("toggleItalic") },
+                                onSelectFontFamily = { family ->
+                                    execEditorCommand("setFontFamily", buildJsonObject { put("fontFamily", family) }.toString())
+                                },
+                                onSelectFontSize = { sz ->
+                                    execEditorCommand("setFontSize", buildJsonObject { put("fontSize", sz) }.toString())
+                                },
+                                onOpenTextColor = { showTextColorDialog = true },
+                                onOpenHighlightColor = { showHighlightColorDialog = true }
+                            )
+
+                            EditorSubPanel.FORMAT -> FormatSubPanel(
+                                selection = selectionState,
+                                onSelectIndent = { chars ->
+                                    execEditorCommand("setIndentChars", buildJsonObject { put("chars", chars) }.toString())
+                                },
+                                onSelectAlign = { align ->
+                                    execEditorCommand("setTextAlign", buildJsonObject { put("align", align) }.toString())
+                                }
+                            )
+
+                            EditorSubPanel.INSERT -> InsertSubPanel(
+                                onInsertImage = {
+                                    activePanel = EditorSubPanel.NONE
+                                    imagePicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                onToggleBulletList = {
+                                    activePanel = EditorSubPanel.NONE
+                                    execEditorCommand("toggleBulletList")
+                                },
+                                onToggleOrderedList = {
+                                    activePanel = EditorSubPanel.NONE
+                                    execEditorCommand("toggleOrderedList")
+                                },
+                                onOpenVoiceRecorder = {
+                                    activePanel = EditorSubPanel.NONE
+                                    showVoiceRecorderDialog = true
+                                }
+                            )
+
+                            EditorSubPanel.PAPER -> PaperSubPanel(
+                                currentStyle = paperStyle,
+                                currentWidth = paperWidth,
+                                onSelectStyle = { nextStyle ->
+                                    paperStyle = nextStyle
+                                    applyPaperToWebView(nextStyle, paperWidth, preserveInk = true)
+                                },
+                                onSelectWidth = { nextWidth ->
+                                    paperWidth = nextWidth
+                                    applyPaperToWebView(paperStyle, nextWidth, preserveInk = false)
+                                }
+                            )
+
+                            EditorSubPanel.NONE -> Unit
                         }
-                    )
+                    }
 
-                    EditorSubPanel.PAPER -> PaperSubPanel(
-                        currentStyle = paperStyle,
-                        currentWidth = paperWidth,
-                        onSelectStyle = { nextStyle ->
-                            paperStyle = nextStyle
-                            applyPaperToWebView(nextStyle, paperWidth, preserveInk = true)
-                        },
-                        onSelectWidth = { nextWidth ->
-                            paperWidth = nextWidth
-                            applyPaperToWebView(paperStyle, nextWidth, preserveInk = false)
-                        }
-                    )
-
-                    EditorSubPanel.NONE -> Unit
-                }
-            }
-
-            // Compact Bottom Docked Toolbar:
-            // [ 补充贴 (Emoji快捷 + ⋮) ] | [ 字体 (Emoji笔快捷 + Aa) , 格式 ] | [ 插入 (• + 🖼️ + ➕) ] | [ 纸张 ]
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 6.dp
-            ) {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
-                    Row(
+                    // Bottom Toolbar:
+                    // [补充贴: Emoji快捷+⋮] | [快捷字体整体] [Tt] [P] | [•≡ 🖼️ ➕] | [📄]
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            .navigationBarsPadding(),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 6.dp
                     ) {
-                        // 1. 补充贴区: Emoji shortcuts (max 3) + vertical "..."
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                                .padding(horizontal = 4.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            settings.stickerShortcuts.take(3).forEach { wireId ->
-                                val preset = StickerPresetId.fromWireId(wireId)
-                                val cfg = settings.stickerDefaults[wireId] ?: preset.defaultStyle()
-                                Box(
+                        Column {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                // 1. 补充贴区 (Emoji shortcuts + ⋮, no exit button)
+                                Row(
                                     modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(preset.previewBgHex))
-                                        .border(1.dp, Color(preset.previewBorderHex), RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            activePanel = EditorSubPanel.NONE
-                                            execEditorCommand("insertSticker", json.encodeToString(cfg))
-                                        },
-                                    contentAlignment = Alignment.Center
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Text(preset.emoji, fontSize = 15.sp)
+                                    settings.stickerShortcuts.take(3).forEach { wireId ->
+                                        val preset = StickerPresetId.fromWireId(wireId)
+                                        val cfg = settings.stickerDefaults[wireId] ?: preset.defaultStyle()
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Color(preset.previewBgHex))
+                                                .border(1.dp, Color(preset.previewBorderHex), RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    activePanel = EditorSubPanel.NONE
+                                                    execEditorCommand("insertSticker", json.encodeToString(cfg))
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(preset.emoji, fontSize = 15.sp)
+                                        }
+                                    }
+                                    ToolbarIconBox(
+                                        active = activePanel == EditorSubPanel.STICKER,
+                                        onClick = {
+                                            activePanel = if (activePanel == EditorSubPanel.STICKER) EditorSubPanel.NONE else EditorSubPanel.STICKER
+                                        }
+                                    ) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = null, modifier = Modifier.size(17.dp))
+                                    }
                                 }
-                            }
-                            ToolbarPillButton(
-                                active = activePanel == EditorSubPanel.STICKER,
-                                onClick = {
-                                    activePanel = if (activePanel == EditorSubPanel.STICKER) EditorSubPanel.NONE else EditorSubPanel.STICKER
-                                }
-                            ) {
-                                Icon(Icons.Default.MoreVert, contentDescription = null, modifier = Modifier.size(17.dp))
-                            }
-                        }
 
-                        if (selectionState.activeStickerId != null) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.clickable { execEditorCommand("exitSticker") }
-                            ) {
-                                Text(
-                                    text = "退出",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
+                                VerticalDivider(modifier = Modifier.height(22.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                                // 2. 字体 & 格式区: Quick Font unified group + Tt + P
+                                if (settings.quickFonts.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                            .padding(horizontal = 4.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        settings.quickFonts.take(3).forEach { qf ->
+                                            val selected = selectionState.fontFamily.contains(qf.fontCssFamily, ignoreCase = true) &&
+                                                selectionState.fontSize.roundToInt() == qf.fontSize &&
+                                                selectionState.bold == qf.bold &&
+                                                selectionState.italic == qf.italic &&
+                                                selectionState.textColor.equals(qf.textColor, ignoreCase = true) &&
+                                                selectionState.highlightColor.equals(qf.highlightColor, ignoreCase = true)
+                                            ToolbarIconBox(
+                                                active = selected,
+                                                onClick = {
+                                                    val payload = buildJsonObject {
+                                                        put("fontFamily", qf.fontCssFamily)
+                                                        put("fontSize", qf.fontSize)
+                                                        put("textColor", qf.textColor)
+                                                        put("highlightColor", qf.highlightColor)
+                                                        put("bold", qf.bold)
+                                                        put("italic", qf.italic)
+                                                    }.toString()
+                                                    execEditorCommand("applyQuickFont", payload)
+                                                }
+                                            ) {
+                                                Text(qf.emojiIcon, fontSize = 15.sp)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                ToolbarSymbolButton(
+                                    symbol = "Tt",
+                                    active = activePanel == EditorSubPanel.FONT,
+                                    onClick = {
+                                        activePanel = if (activePanel == EditorSubPanel.FONT) EditorSubPanel.NONE else EditorSubPanel.FONT
+                                    }
                                 )
-                            }
-                        }
 
-                        VerticalDivider(modifier = Modifier.height(22.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                                ToolbarSymbolButton(
+                                    symbol = "P",
+                                    active = activePanel == EditorSubPanel.FORMAT,
+                                    onClick = {
+                                        activePanel = if (activePanel == EditorSubPanel.FORMAT) EditorSubPanel.NONE else EditorSubPanel.FORMAT
+                                    }
+                                )
 
-                        // 2. 字体 & 格式区: Quick fonts (up to 3 Emoji pens) + 字体 + 格式
-                        settings.quickFonts.take(3).forEach { qf ->
-                            val selected = selectionState.fontFamily.contains(qf.fontCssFamily, ignoreCase = true)
-                            ToolbarPillButton(
-                                active = selected,
-                                onClick = {
-                                    execEditorCommand(
-                                        "setFontFamily",
-                                        buildJsonObject { put("fontFamily", qf.fontCssFamily) }.toString()
+                                VerticalDivider(modifier = Modifier.height(22.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                                // 3. 插入区: Icon-only (•≡, 🖼️, ➕)
+                                ToolbarIconBox(
+                                    active = selectionState.bulletList,
+                                    onClick = { execEditorCommand("toggleBulletList") }
+                                ) {
+                                    Text("•≡", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                ToolbarIconBox(
+                                    active = false,
+                                    onClick = {
+                                        imagePicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
+                                ) {
+                                    Text("🖼️", fontSize = 16.sp)
+                                }
+
+                                ToolbarIconBox(
+                                    active = activePanel == EditorSubPanel.INSERT,
+                                    onClick = {
+                                        activePanel = if (activePanel == EditorSubPanel.INSERT) EditorSubPanel.NONE else EditorSubPanel.INSERT
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(19.dp))
+                                }
+
+                                VerticalDivider(modifier = Modifier.height(22.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                                // 4. 纸张区: Icon-only
+                                ToolbarIconBox(
+                                    active = activePanel == EditorSubPanel.PAPER,
+                                    onClick = {
+                                        activePanel = if (activePanel == EditorSubPanel.PAPER) EditorSubPanel.NONE else EditorSubPanel.PAPER
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (paperStyle == PaperStyleId.WHITE) "📄" else paperStyle.emoji,
+                                        fontSize = 17.sp
                                     )
                                 }
-                            ) {
-                                Text(qf.emojiIcon, fontSize = 16.sp)
                             }
                         }
-
-                        ToolbarTextButton(
-                            label = "字体",
-                            active = activePanel == EditorSubPanel.FONT,
-                            onClick = {
-                                activePanel = if (activePanel == EditorSubPanel.FONT) EditorSubPanel.NONE else EditorSubPanel.FONT
-                            }
-                        )
-
-                        ToolbarTextButton(
-                            label = "格式",
-                            active = activePanel == EditorSubPanel.FORMAT,
-                            onClick = {
-                                activePanel = if (activePanel == EditorSubPanel.FORMAT) EditorSubPanel.NONE else EditorSubPanel.FORMAT
-                            }
-                        )
-
-                        VerticalDivider(modifier = Modifier.height(22.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
-                        // 3. 插入区: Quick shortcuts (无序列表 + 图片) + 插入展开按钮
-                        ToolbarPillButton(
-                            active = selectionState.bulletList,
-                            onClick = { execEditorCommand("toggleBulletList") }
-                        ) {
-                            Text("•≡", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        ToolbarPillButton(
-                            active = false,
-                            onClick = {
-                                imagePicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            }
-                        ) {
-                            Text("🖼️", fontSize = 16.sp)
-                        }
-
-                        ToolbarTextButton(
-                            label = "插入",
-                            active = activePanel == EditorSubPanel.INSERT,
-                            onClick = {
-                                activePanel = if (activePanel == EditorSubPanel.INSERT) EditorSubPanel.NONE else EditorSubPanel.INSERT
-                            }
-                        )
-
-                        VerticalDivider(modifier = Modifier.height(22.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
-                        // 4. 纸张区
-                        ToolbarTextButton(
-                            label = "${paperStyle.emoji} 纸张",
-                            active = activePanel == EditorSubPanel.PAPER,
-                            onClick = {
-                                activePanel = if (activePanel == EditorSubPanel.PAPER) EditorSubPanel.NONE else EditorSubPanel.PAPER
-                            }
-                        )
                     }
                 }
             }
@@ -919,19 +1088,48 @@ fun DiaryEditorScreen(
     }
 
     // Dialogs & Sheets
-    if (showMoodDialog) {
-        MoodPickerDialog(
-            currentMood = moodEmoji,
-            onDismiss = { showMoodDialog = false },
-            onSelectMood = { moodEmoji = it }
+    if (showDateDialog) {
+        val currentLocalDate = remember(entryDate) {
+            runCatching { LocalDate.parse(entryDate) }.getOrElse { LocalDate.now() }
+        }
+        WheelDatePickerDialog(
+            title = "选择日期",
+            initialDate = currentLocalDate,
+            onDismiss = { showDateDialog = false },
+            onConfirmDate = { picked ->
+                entryDate = picked.toString()
+                showDateDialog = false
+            }
+        )
+    }
+
+    if (showTagDialog) {
+        TagPickerDialog(
+            initialSelectedTags = tags,
+            usedTags = usedTags,
+            currentBoxStyle = settings.tagBoxStyle,
+            currentBoxColorHex = settings.tagBoxColorHex,
+            onSelectBoxStyle = onUpdateTagBoxStyle,
+            onSelectBoxColorHex = onUpdateTagBoxColorHex,
+            onDismiss = { showTagDialog = false },
+            onConfirmTags = { tags = it }
         )
     }
 
     if (showLocationDialog) {
         LocationPickerDialog(
             currentLocation = locationName,
+            lastMapLat = settings.lastMapLat,
+            lastMapLon = settings.lastMapLon,
+            onSaveLastMapCoords = onSaveLastMapCoords,
             onDismiss = { showLocationDialog = false },
-            onConfirmLocation = { locationName = it }
+            onConfirmLocation = { locStr, syncedWeather ->
+                locationName = locStr
+                if (syncedWeather != null) {
+                    weatherIcon = syncedWeather.icon
+                    weatherLabel = syncedWeather.label
+                }
+            }
         )
     }
 
@@ -939,10 +1137,14 @@ fun DiaryEditorScreen(
         WeatherPickerDialog(
             currentIcon = weatherIcon,
             currentLabel = weatherLabel,
+            onSaveLastMapCoords = onSaveLastMapCoords,
             onDismiss = { showWeatherDialog = false },
-            onConfirmWeather = { icon, label ->
+            onConfirmWeather = { icon, label, syncedLocation ->
                 weatherIcon = icon
                 weatherLabel = label
+                if (!syncedLocation.isNullOrBlank()) {
+                    locationName = syncedLocation
+                }
             }
         )
     }
@@ -1004,7 +1206,42 @@ fun DiaryEditorScreen(
         )
     }
 
-    // PDF-only export dialog triggered from top-right "..." menu (Req 9)
+    // Unsaved Exit Prompt Dialog
+    if (showUnsavedExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnsavedExitDialog = false },
+            title = { Text("是否保存修改？") },
+            confirmButton = {
+                Button(onClick = {
+                    showUnsavedExitDialog = false
+                    scope.launch {
+                        commitSave(exitEditMode = true)
+                        onNavigateBack()
+                    }
+                }) { Text("保存") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showUnsavedExitDialog = false
+                        scope.launch {
+                            draftManager.clearDraft(diary.id)
+                            hasUnsavedChanges = false
+                            if (isNewlyCreated && !hasEverCommittedToDb) {
+                                onDiscardNewDiary(diary.id)
+                            }
+                            onNavigateBack()
+                        }
+                    }) {
+                        Text("不保存", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { showUnsavedExitDialog = false }) { Text("取消") }
+                }
+            }
+        )
+    }
+
+    // PDF-only export dialog triggered from top-right "..." menu
     if (showPdfExportDialog) {
         var password by remember { mutableStateOf("") }
         AlertDialog(
@@ -1028,8 +1265,8 @@ fun DiaryEditorScreen(
                             isExporting = true
                             showPdfExportDialog = false
                             try {
-                                val saved = flushAndSaveLatest()
-                                val name = saved.title.ifBlank { saved.entryDate }
+                                val snap = snapshotLatestEntity()
+                                val name = snap.title.ifBlank { snap.entryDate }
                                 val bmp = capturePaperBitmap() ?: error("渲染 PDF 失败")
                                 try {
                                     onExportPdf(bmp, name, pwd)
@@ -1055,7 +1292,7 @@ fun DiaryEditorScreen(
 }
 
 @Composable
-private fun ToolbarPillButton(
+private fun ToolbarIconBox(
     active: Boolean,
     onClick: () -> Unit,
     content: @Composable () -> Unit
@@ -1073,37 +1310,31 @@ private fun ToolbarPillButton(
 }
 
 @Composable
-private fun ToolbarTextButton(
-    label: String,
+private fun ToolbarSymbolButton(
+    symbol: String,
     active: Boolean,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
+            .size(width = 34.dp, height = 32.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 if (active) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            text = symbol,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
             color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
-/**
- * Simplified Font panel (Req 10):
- * Bold (Normal/Bold), Italic, Font Dropdown (common fonts first),
- * Vertical 5-step draggable Font Size popup, Text Color (default black + 5 Dopamine + More),
- * Background Color (default transparent + 5 Dopamine + More).
- */
 @Composable
 private fun SimplifiedFontPanel(
     fonts: List<UserFontEntity>,
@@ -1135,21 +1366,18 @@ private fun SimplifiedFontPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Bold (only normal / bold)
             FilterChip(
                 selected = selection.bold,
                 onClick = onToggleBold,
                 label = { Text("B", fontWeight = FontWeight.Bold) }
             )
 
-            // Italic
             FilterChip(
                 selected = selection.italic,
                 onClick = onToggleItalic,
-                label = { Text("I", fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) }
+                label = { Text("I", fontStyle = FontStyle.Italic) }
             )
 
-            // Font dropdown (built-in common fonts listed first)
             Box {
                 FilterChip(
                     selected = fontDropdownExpanded,
@@ -1172,7 +1400,6 @@ private fun SimplifiedFontPanel(
                 }
             }
 
-            // Vertical 5-step draggable Font Size control
             Box {
                 FilterChip(
                     selected = sizeSliderExpanded,
@@ -1186,16 +1413,13 @@ private fun SimplifiedFontPanel(
                     ) {
                         VerticalFiveStepSizePicker(
                             currentSize = selection.fontSize.roundToInt(),
-                            onSelectSize = { sz ->
-                                onSelectFontSize(sz)
-                            },
+                            onSelectSize = onSelectFontSize,
                             onFinish = { sizeSliderExpanded = false }
                         )
                     }
                 }
             }
 
-            // Text Color indicator (default black, click -> Dopamine palette + More)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -1218,7 +1442,6 @@ private fun SimplifiedFontPanel(
                 Text("字色", fontSize = 12.sp)
             }
 
-            // Highlight Background Color indicator (default transparent)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -1247,16 +1470,12 @@ private fun SimplifiedFontPanel(
     }
 }
 
-/**
- * Vertical draggable 5-step font size bar (13 / 15 / 16 / 19 / 22 px).
- */
 @Composable
 private fun VerticalFiveStepSizePicker(
     currentSize: Int,
     onSelectSize: (Int) -> Unit,
     onFinish: () -> Unit
 ) {
-    // Reversed so largest (22) is at top and smallest (13) is at bottom
     val reversedLevels = remember { FONT_SIZE_LEVELS.reversed() }
     val nearestIndex = reversedLevels.indices.minByOrNull { kotlin.math.abs(reversedLevels[it] - currentSize) } ?: 2
     var activeIndex by remember(currentSize) { mutableIntStateOf(nearestIndex) }
@@ -1272,9 +1491,7 @@ private fun VerticalFiveStepSizePicker(
                 .width(64.dp)
                 .padding(vertical = 10.dp, horizontal = 6.dp)
                 .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = { onFinish() }
-                    ) { change, _ ->
+                    detectVerticalDragGestures(onDragEnd = { onFinish() }) { change, _ ->
                         change.consume()
                         val fraction = (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
                         val idx = (fraction * (reversedLevels.size - 1)).roundToInt()
@@ -1339,43 +1556,19 @@ private fun FormatSubPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("首行缩进", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilterChip(
-                    selected = selection.indentChars == 4,
-                    onClick = { onSelectIndent(4) },
-                    label = { Text("4字符", fontSize = 12.sp) }
-                )
-                FilterChip(
-                    selected = selection.indentChars == 2,
-                    onClick = { onSelectIndent(2) },
-                    label = { Text("2字符", fontSize = 12.sp) }
-                )
-                FilterChip(
-                    selected = selection.indentChars == 0,
-                    onClick = { onSelectIndent(0) },
-                    label = { Text("无", fontSize = 12.sp) }
-                )
+                Text("缩进", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FilterChip(selected = selection.indentChars == 4, onClick = { onSelectIndent(4) }, label = { Text("4字符", fontSize = 12.sp) })
+                FilterChip(selected = selection.indentChars == 2, onClick = { onSelectIndent(2) }, label = { Text("2字符", fontSize = 12.sp) })
+                FilterChip(selected = selection.indentChars == 0, onClick = { onSelectIndent(0) }, label = { Text("无", fontSize = 12.sp) })
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("对齐方式", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilterChip(
-                    selected = selection.textAlign == "left",
-                    onClick = { onSelectAlign("left") },
-                    label = { Text("靠左", fontSize = 12.sp) }
-                )
-                FilterChip(
-                    selected = selection.textAlign == "center",
-                    onClick = { onSelectAlign("center") },
-                    label = { Text("居中", fontSize = 12.sp) }
-                )
-                FilterChip(
-                    selected = selection.textAlign == "right",
-                    onClick = { onSelectAlign("right") },
-                    label = { Text("靠右", fontSize = 12.sp) }
-                )
+                Text("对齐", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FilterChip(selected = selection.textAlign == "left", onClick = { onSelectAlign("left") }, label = { Text("靠左", fontSize = 12.sp) })
+                FilterChip(selected = selection.textAlign == "center", onClick = { onSelectAlign("center") }, label = { Text("居中", fontSize = 12.sp) })
+                FilterChip(selected = selection.textAlign == "right", onClick = { onSelectAlign("right") }, label = { Text("靠右", fontSize = 12.sp) })
             }
         }
     }
@@ -1458,31 +1651,285 @@ private fun PaperSubPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 PaperStyleId.entries.forEach { style ->
                     val selected = style == currentStyle
                     Column(
                         modifier = Modifier
+                            .width(66.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(style.bgHex))
-                            .border(
-                                width = if (selected) 2.2.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.LightGray,
-                                shape = RoundedCornerShape(12.dp)
-                            )
                             .clickable { onSelectStyle(style) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(style.emoji, fontSize = 16.sp)
+                        PaperStationeryThumbnail(
+                            style = style,
+                            selected = selected
+                        )
                         Text(
                             text = style.displayName,
                             fontSize = 11.sp,
-                            color = Color(style.inkHex),
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaperStationeryThumbnail(
+    style: PaperStyleId,
+    selected: Boolean
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val borderColor = if (selected) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.34f)
+    Box(
+        modifier = Modifier
+            .size(width = 62.dp, height = 78.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(Color(style.bgHex))
+            .border(
+                width = if (selected) 2.2.dp else 1.dp,
+                color = borderColor,
+                shape = RoundedCornerShape(9.dp)
+            )
+    ) {
+        ComposeCanvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val padX = w * 0.11f
+            val padTop = h * 0.10f
+            val innerW = w - padX * 2f
+            val headerH = h * 0.31f
+            val ink = Color(style.inkHex)
+
+            // Paper-specific background ambiance & header zone box
+            when (style) {
+                PaperStyleId.WHITE -> {
+                    // Top & double bottom editorial hairlines
+                    drawLine(
+                        color = ink.copy(alpha = 0.16f),
+                        start = Offset(padX, padTop),
+                        end = Offset(w - padX, padTop),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                    drawLine(
+                        color = ink.copy(alpha = 0.24f),
+                        start = Offset(padX, padTop + headerH),
+                        end = Offset(w - padX, padTop + headerH),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                    drawLine(
+                        color = ink.copy(alpha = 0.16f),
+                        start = Offset(padX, padTop + headerH + 2.2.dp.toPx()),
+                        end = Offset(w - padX, padTop + headerH + 2.2.dp.toPx()),
+                        strokeWidth = 0.8.dp.toPx()
+                    )
+                    // Micro-dot body field
+                    val dotColor = ink.copy(alpha = 0.13f)
+                    var y = padTop + headerH + h * 0.11f
+                    while (y < h - h * 0.08f) {
+                        var x = padX + 2.dp.toPx()
+                        while (x < w - padX) {
+                            drawCircle(dotColor, radius = 0.65.dp.toPx(), center = Offset(x, y))
+                            x += 7.5.dp.toPx()
+                        }
+                        y += 7.5.dp.toPx()
+                    }
+                }
+
+                PaperStyleId.YELLOW -> {
+                    // Framed vintage diary ledger box
+                    val sepia = Color(0xFF9A7A48)
+                    drawRoundRect(
+                        color = sepia.copy(alpha = 0.09f),
+                        topLeft = Offset(padX, padTop),
+                        size = Size(innerW, headerH),
+                        cornerRadius = CornerRadius(2.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = sepia.copy(alpha = 0.42f),
+                        topLeft = Offset(padX, padTop),
+                        size = Size(innerW, headerH),
+                        cornerRadius = CornerRadius(2.5.dp.toPx()),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                    // Ruled horizontal writing lines below header box
+                    var y = padTop + headerH + h * 0.10f
+                    while (y < h - h * 0.08f) {
+                        drawLine(
+                            color = sepia.copy(alpha = 0.28f),
+                            start = Offset(padX, y),
+                            end = Offset(w - padX, y),
+                            strokeWidth = 0.85.dp.toPx()
+                        )
+                        y += h * 0.105f
+                    }
+                }
+
+                PaperStyleId.GREEN -> {
+                    // Botanical header card with left sage stripe
+                    val sage = Color(0xFF2D6A4F)
+                    drawRoundRect(
+                        color = sage.copy(alpha = 0.09f),
+                        topLeft = Offset(padX, padTop),
+                        size = Size(innerW, headerH),
+                        cornerRadius = CornerRadius(3.dp.toPx())
+                    )
+                    drawRect(
+                        color = sage.copy(alpha = 0.65f),
+                        topLeft = Offset(padX, padTop),
+                        size = Size(2.4.dp.toPx(), headerH)
+                    )
+                    // Subtle vertical left guide + sage dots
+                    val bodyTop = padTop + headerH + h * 0.08f
+                    drawLine(
+                        color = sage.copy(alpha = 0.22f),
+                        start = Offset(padX + 1.dp.toPx(), bodyTop),
+                        end = Offset(padX + 1.dp.toPx(), h - h * 0.08f),
+                        strokeWidth = 0.85.dp.toPx()
+                    )
+                    var y = bodyTop + 2.dp.toPx()
+                    while (y < h - h * 0.08f) {
+                        var x = padX + 6.dp.toPx()
+                        while (x < w - padX) {
+                            drawCircle(sage.copy(alpha = 0.18f), radius = 0.7.dp.toPx(), center = Offset(x, y))
+                            x += 7.5.dp.toPx()
+                        }
+                        y += 7.5.dp.toPx()
+                    }
+                }
+
+                PaperStyleId.LEAVES -> {
+                    // Autumn top-right watercolor leaf accent
+                    val amber = Color(0xFFC47034)
+                    val leafPath = Path().apply {
+                        moveTo(w * 0.88f, h * 0.04f)
+                        quadraticTo(w * 0.98f, h * 0.12f, w * 0.87f, h * 0.22f)
+                        quadraticTo(w * 0.77f, h * 0.14f, w * 0.88f, h * 0.04f)
+                        close()
+                    }
+                    drawPath(leafPath, color = amber.copy(alpha = 0.24f))
+                    // Warm terracotta top & bottom rules around header
+                    drawRect(
+                        color = Color(0xFFFFFAF3).copy(alpha = 0.6f),
+                        topLeft = Offset(padX, padTop),
+                        size = Size(innerW, headerH)
+                    )
+                    drawLine(
+                        color = amber.copy(alpha = 0.52f),
+                        start = Offset(padX, padTop),
+                        end = Offset(w - padX, padTop),
+                        strokeWidth = 1.4.dp.toPx()
+                    )
+                    drawLine(
+                        color = amber.copy(alpha = 0.36f),
+                        start = Offset(padX, padTop + headerH),
+                        end = Offset(w - padX, padTop + headerH),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                    // Delicate bottom-left leaf
+                    val leaf2 = Path().apply {
+                        moveTo(w * 0.08f, h * 0.86f)
+                        quadraticTo(w * 0.20f, h * 0.80f, w * 0.24f, h * 0.92f)
+                        quadraticTo(w * 0.13f, h * 0.95f, w * 0.08f, h * 0.86f)
+                        close()
+                    }
+                    drawPath(leaf2, color = Color(0xFFD99134).copy(alpha = 0.25f))
+                }
+
+                PaperStyleId.CLOUDS -> {
+                    // Soft top sky wash + corner cloud + frosted stationery header card
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color(0xFFBFDBFE).copy(alpha = 0.42f), Color.Transparent),
+                            startY = 0f,
+                            endY = h * 0.52f
+                        ),
+                        size = Size(w, h * 0.52f)
+                    )
+                    val cloudColor = Color(0xFF93C5FD).copy(alpha = 0.40f)
+                    drawCircle(cloudColor, radius = 5.5.dp.toPx(), center = Offset(w * 0.77f, h * 0.11f))
+                    drawCircle(cloudColor, radius = 6.5.dp.toPx(), center = Offset(w * 0.88f, h * 0.09f))
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.86f),
+                        topLeft = Offset(padX, padTop),
+                        size = Size(innerW, headerH),
+                        cornerRadius = CornerRadius(5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF3B82F6).copy(alpha = 0.26f),
+                        topLeft = Offset(padX, padTop),
+                        size = Size(innerW, headerH),
+                        cornerRadius = CornerRadius(5.dp.toPx()),
+                        style = Stroke(width = 0.9.dp.toPx())
+                    )
+                }
+            }
+
+            // Miniature 4 Stationery Zones inside header block:
+            // Top-left: Title bar | Top-right: Location & Weather badge
+            val innerPad = 3.5.dp.toPx()
+            val topY = padTop + headerH * 0.30f
+            drawLine(
+                color = ink.copy(alpha = 0.62f),
+                start = Offset(padX + innerPad, topY),
+                end = Offset(padX + innerW * 0.56f, topY),
+                strokeWidth = 2.1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawRoundRect(
+                color = ink.copy(alpha = 0.18f),
+                topLeft = Offset(padX + innerW * 0.66f, topY - 2.3.dp.toPx()),
+                size = Size(innerW * 0.28f, 4.6.dp.toPx()),
+                cornerRadius = CornerRadius(2.dp.toPx())
+            )
+            // Mid hairline separating Top (Title/Env) and Bottom (Date/Tags)
+            val midY = padTop + headerH * 0.57f
+            drawLine(
+                color = ink.copy(alpha = 0.14f),
+                start = Offset(padX + innerPad, midY),
+                end = Offset(w - padX - innerPad, midY),
+                strokeWidth = 0.7.dp.toPx(),
+                pathEffect = if (style == PaperStyleId.YELLOW || style == PaperStyleId.CLOUDS) {
+                    PathEffect.dashPathEffect(floatArrayOf(3f, 2.5f))
+                } else null
+            )
+            // Bottom-left: Date bar | vsep | Bottom-right: Tag pill
+            val botY = padTop + headerH * 0.79f
+            drawLine(
+                color = ink.copy(alpha = 0.38f),
+                start = Offset(padX + innerPad, botY),
+                end = Offset(padX + innerW * 0.36f, botY),
+                strokeWidth = 1.4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawRoundRect(
+                color = accent.copy(alpha = 0.34f),
+                topLeft = Offset(padX + innerW * 0.45f, botY - 2.dp.toPx()),
+                size = Size(innerW * 0.38f, 4.dp.toPx()),
+                cornerRadius = CornerRadius(2.dp.toPx())
+            )
+
+            // Subtle miniature body text lines (for non-ruled papers too, clean & airy)
+            val bodyStart = padTop + headerH + h * 0.13f
+            val lineAlpha = if (style == PaperStyleId.YELLOW) 0.15f else 0.12f
+            val widths = listOf(0.84f, 0.92f, 0.68f)
+            widths.forEachIndexed { idx, frac ->
+                val ly = bodyStart + idx * (h * 0.115f)
+                if (ly < h - h * 0.10f) {
+                    drawLine(
+                        color = ink.copy(alpha = lineAlpha),
+                        start = Offset(padX + 2.dp.toPx(), ly),
+                        end = Offset(padX + innerW * frac, ly),
+                        strokeWidth = 1.3.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
                 }
             }
         }

@@ -1,13 +1,12 @@
 import { Node, mergeAttributes } from '@tiptap/core';
-import type { ImageWrapMode } from '../types';
+import type { ImageFloatSide, ImageWrapMode } from '../types';
 
 export interface ResizableImageAttrs {
   imageId: string;
   src: string;
   width: number;
   wrapMode: ImageWrapMode;
-  posX: number;
-  posY: number;
+  floatSide: ImageFloatSide;
 }
 
 declare module '@tiptap/core' {
@@ -19,7 +18,11 @@ declare module '@tiptap/core' {
         patch: Partial<ResizableImageAttrs>
       ) => ReturnType;
       deleteResizableImage: (imageId: string) => ReturnType;
-      moveResizableImageToPos: (imageId: string, targetPos: number) => ReturnType;
+      moveResizableImageToPos: (
+        imageId: string,
+        targetPos: number,
+        floatSide?: ImageFloatSide
+      ) => ReturnType;
     };
   }
 }
@@ -28,14 +31,15 @@ function generateImageId(): string {
   return `img_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function buildImageStyle(attrs: ResizableImageAttrs): string {
-  const width = Math.max(56, Math.min(364, Math.round(attrs.width || 220)));
-  if (attrs.wrapMode === 'overlay') {
-    const x = Math.max(8, Math.min(420 - width - 8, Math.round(attrs.posX || 40)));
-    const y = Math.max(8, Math.round(attrs.posY || 40));
-    return `width: ${width}px; left: ${x}px; top: ${y}px;`;
+function normalizeWrapMode(raw: string | null | undefined): {
+  wrapMode: ImageWrapMode;
+  floatSide: ImageFloatSide;
+} {
+  if (raw === 'float-right') return { wrapMode: 'wrap', floatSide: 'right' };
+  if (raw === 'float-left' || raw === 'wrap' || raw === 'inline') {
+    return { wrapMode: 'wrap', floatSide: 'left' };
   }
-  return `width: ${width}px;`;
+  return { wrapMode: 'block', floatSide: 'left' };
 }
 
 export const ResizableImage = Node.create({
@@ -59,27 +63,26 @@ export const ResizableImage = Node.create({
         renderHTML: (attrs) => ({ src: attrs.src })
       },
       width: {
-        default: 220,
+        default: 200,
         parseHTML: (el) => {
-          const val = parseFloat(el.getAttribute('data-width') || '220');
-          return Number.isFinite(val) ? val : 220;
+          const val = parseFloat(el.getAttribute('data-width') || '200');
+          return Number.isFinite(val) ? val : 200;
         },
-        renderHTML: (attrs) => ({ 'data-width': String(attrs.width || 220) })
+        renderHTML: (attrs) => ({ 'data-width': String(attrs.width || 200) })
       },
       wrapMode: {
         default: 'block',
-        parseHTML: (el) => (el.getAttribute('data-wrap-mode') as ImageWrapMode) || 'block',
+        parseHTML: (el) => normalizeWrapMode(el.getAttribute('data-wrap-mode')).wrapMode,
         renderHTML: (attrs) => ({ 'data-wrap-mode': attrs.wrapMode || 'block' })
       },
-      posX: {
-        default: 40,
-        parseHTML: (el) => parseFloat(el.getAttribute('data-pos-x') || '40') || 40,
-        renderHTML: (attrs) => ({ 'data-pos-x': String(attrs.posX ?? 40) })
-      },
-      posY: {
-        default: 40,
-        parseHTML: (el) => parseFloat(el.getAttribute('data-pos-y') || '40') || 40,
-        renderHTML: (attrs) => ({ 'data-pos-y': String(attrs.posY ?? 40) })
+      floatSide: {
+        default: 'left',
+        parseHTML: (el) => {
+          const side = el.getAttribute('data-float-side');
+          if (side === 'right' || side === 'left') return side;
+          return normalizeWrapMode(el.getAttribute('data-wrap-mode')).floatSide;
+        },
+        renderHTML: (attrs) => ({ 'data-float-side': attrs.floatSide || 'left' })
       }
     };
   },
@@ -90,13 +93,22 @@ export const ResizableImage = Node.create({
 
   renderHTML({ HTMLAttributes, node }) {
     const attrs = node.attrs as ResizableImageAttrs;
-    const mode = attrs.wrapMode || 'block';
+    const width = Math.max(56, Math.min(420, Math.round(attrs.width || 200)));
+    const mode = attrs.wrapMode === 'wrap' ? 'wrap' : 'block';
+    const side = attrs.floatSide === 'right' ? 'right' : 'left';
+    const cssClass =
+      mode === 'wrap'
+        ? side === 'right'
+          ? 'cnote-img cnote-img--float-right'
+          : 'cnote-img cnote-img--float-left'
+        : 'cnote-img cnote-img--block';
+
     return [
       'img',
       mergeAttributes(HTMLAttributes, {
         'data-cnote-image': 'true',
-        class: `cnote-img cnote-img--${mode}`,
-        style: buildImageStyle(attrs),
+        class: cssClass,
+        style: `width: ${width}px;`,
         draggable: 'false'
       })
     ];
@@ -110,10 +122,9 @@ export const ResizableImage = Node.create({
           const payload: ResizableImageAttrs = {
             imageId: attrs.imageId || generateImageId(),
             src: attrs.src,
-            width: attrs.width ?? 220,
+            width: attrs.width ?? 200,
             wrapMode: attrs.wrapMode ?? 'block',
-            posX: attrs.posX ?? 48,
-            posY: attrs.posY ?? 60
+            floatSide: attrs.floatSide ?? 'left'
           };
           return commands.insertContent({
             type: this.name,
@@ -167,7 +178,7 @@ export const ResizableImage = Node.create({
         },
 
       moveResizableImageToPos:
-        (imageId, targetPos) =>
+        (imageId, targetPos, floatSide) =>
         ({ state, dispatch }) => {
           let foundPos = -1;
           let foundNode: any = null;
@@ -180,16 +191,25 @@ export const ResizableImage = Node.create({
             return true;
           });
           if (foundPos < 0 || !foundNode) return false;
-          if (targetPos >= foundPos && targetPos <= foundPos + foundNode.nodeSize) {
-            return false;
-          }
+
+          const currentAttrs = foundNode.attrs as ResizableImageAttrs;
+          const nextSide = floatSide ?? currentAttrs.floatSide;
+          const samePos = targetPos >= foundPos && targetPos <= foundPos + foundNode.nodeSize;
+          if (samePos && nextSide === currentAttrs.floatSide) return false;
           if (!dispatch) return true;
 
+          const nextAttrs: ResizableImageAttrs = { ...currentAttrs, floatSide: nextSide };
+          const updatedNode = foundNode.type.create(nextAttrs);
+
           const tr = state.tr;
-          tr.delete(foundPos, foundPos + foundNode.nodeSize);
-          const mappedTarget = tr.mapping.map(targetPos);
-          tr.insert(mappedTarget, foundNode);
-          dispatch(tr.scrollIntoView());
+          if (samePos) {
+            tr.setNodeMarkup(foundPos, undefined, nextAttrs);
+          } else {
+            tr.delete(foundPos, foundPos + foundNode.nodeSize);
+            const mappedTarget = tr.mapping.map(targetPos);
+            tr.insert(mappedTarget, updatedNode);
+          }
+          dispatch(tr);
           return true;
         }
     };

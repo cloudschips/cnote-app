@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [DiaryEntity::class, UserFontEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class CnoteDatabase : RoomDatabase() {
@@ -25,6 +25,52 @@ abstract class CnoteDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE diaries ADD COLUMN weatherLabel TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE diaries ADD COLUMN paperStyle TEXT NOT NULL DEFAULT 'white'")
                 db.execSQL("ALTER TABLE diaries ADD COLUMN paperWidth INTEGER NOT NULL DEFAULT 420")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS diaries_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        entryDate TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        contentJson TEXT NOT NULL,
+                        plainTextPreview TEXT NOT NULL,
+                        wordCount INTEGER NOT NULL,
+                        coverImageFileName TEXT,
+                        themeSnapshot TEXT,
+                        visibility TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        tagsJson TEXT NOT NULL,
+                        locationName TEXT NOT NULL,
+                        weatherIcon TEXT NOT NULL,
+                        weatherLabel TEXT NOT NULL,
+                        paperStyle TEXT NOT NULL,
+                        paperWidth INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO diaries_new (
+                        id, entryDate, title, contentJson, plainTextPreview, wordCount,
+                        coverImageFileName, themeSnapshot, visibility, createdAt, updatedAt,
+                        tagsJson, locationName, weatherIcon, weatherLabel, paperStyle, paperWidth
+                    )
+                    SELECT
+                        id, entryDate, title, contentJson, plainTextPreview, wordCount,
+                        coverImageFileName, themeSnapshot, visibility, createdAt, updatedAt,
+                        '[]', locationName, weatherIcon, weatherLabel, paperStyle, paperWidth
+                    FROM diaries
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE diaries")
+                db.execSQL("ALTER TABLE diaries_new RENAME TO diaries")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_diaries_entryDate ON diaries(entryDate)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_diaries_updatedAt ON diaries(updatedAt)")
             }
         }
 
@@ -64,7 +110,7 @@ abstract class CnoteDatabase : RoomDatabase() {
                 CnoteDatabase::class.java,
                 "cnote.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
     }

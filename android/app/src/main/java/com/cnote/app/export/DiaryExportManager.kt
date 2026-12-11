@@ -11,6 +11,8 @@ import com.cnote.app.data.local.UserFontEntity
 import com.cnote.app.data.model.BackupDiaryItem
 import com.cnote.app.data.model.BackupFontItem
 import com.cnote.app.data.model.CnoteBackupManifest
+import com.cnote.app.data.model.TagBoxStyleId
+import com.cnote.app.data.model.TagCatalog
 import com.cnote.app.data.repository.DiaryRepository
 import com.cnote.app.data.repository.SettingsRepository
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -57,7 +59,7 @@ class DiaryExportManager(
         val fonts = diaryRepository.getAllFontsOnce().filter { !it.isBuiltIn }
 
         val manifest = CnoteBackupManifest(
-            schemaVersion = 2,
+            schemaVersion = 3,
             exportedAt = System.currentTimeMillis(),
             nickname = settings.nickname,
             avatarEmoji = settings.avatarEmoji,
@@ -65,12 +67,15 @@ class DiaryExportManager(
             multiColorIndex = settings.multiColorIndex,
             darkMode = settings.darkMode,
             stickerShortcuts = settings.stickerShortcuts,
+            tagBoxStyle = settings.tagBoxStyle.wireId,
+            tagBoxColorHex = settings.tagBoxColorHex,
+            usedTags = TagCatalog.deriveUsedTagsFromDiaries(diaries.map { it.tagsJson to it.updatedAt }),
             diaries = diaries.map { d ->
                 BackupDiaryItem(
                     id = d.id,
                     entryDate = d.entryDate,
                     title = d.title,
-                    moodEmoji = d.moodEmoji,
+                    tags = TagCatalog.decodeTags(d.tagsJson),
                     locationName = d.locationName,
                     weatherIcon = d.weatherIcon,
                     weatherLabel = d.weatherLabel,
@@ -169,7 +174,7 @@ class DiaryExportManager(
                     id = item.id,
                     entryDate = item.entryDate,
                     title = item.title,
-                    moodEmoji = item.moodEmoji,
+                    tagsJson = TagCatalog.encodeTags(item.tags),
                     locationName = item.locationName,
                     weatherIcon = item.weatherIcon,
                     weatherLabel = item.weatherLabel,
@@ -208,6 +213,8 @@ class DiaryExportManager(
             settingsRepository.updateMultiColorIndex(manifest.multiColorIndex)
             settingsRepository.updateDarkMode(manifest.darkMode)
             settingsRepository.updateStickerShortcuts(manifest.stickerShortcuts)
+            settingsRepository.updateTagBoxStyle(TagBoxStyleId.fromWireId(manifest.tagBoxStyle))
+            settingsRepository.updateTagBoxColorHex(manifest.tagBoxColorHex)
 
             entities.size
         } finally {

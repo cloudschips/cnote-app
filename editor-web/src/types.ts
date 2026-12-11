@@ -6,12 +6,8 @@ export type StickerPresetId =
   | 'fabric'
   | 'gray_code';
 
-export type ImageWrapMode =
-  | 'inline'
-  | 'block'
-  | 'float-left'
-  | 'float-right'
-  | 'overlay';
+export type ImageWrapMode = 'block' | 'wrap';
+export type ImageFloatSide = 'left' | 'right';
 
 export type PaperStyleId = 'white' | 'yellow' | 'green' | 'leaves' | 'clouds';
 
@@ -28,6 +24,15 @@ export interface StickerAttrs extends StickerStyleConfig {
   stickerId: string;
 }
 
+export interface QuickFontApplyPayload {
+  fontFamily: string;
+  fontSize: number;
+  textColor: string;
+  highlightColor: string;
+  bold?: boolean;
+  italic?: boolean;
+}
+
 export interface PaperThemePayload {
   paperBackground: string;
   paperInk: string;
@@ -35,6 +40,19 @@ export interface PaperThemePayload {
   canvasBackground: string;
   accentColor: string;
   isDark: boolean;
+}
+
+export type TagBoxStyleId = 'tag' | 'pill' | 'outline' | 'underline' | 'ribbon' | 'soft_card';
+
+export interface ReadHeaderPayload {
+  title: string;
+  date: string;
+  tags: string[];
+  tagBoxStyle: TagBoxStyleId;
+  tagBoxColorHex: string;
+  locationCity: string;
+  weatherIcon: string;
+  titleFontFamily: string;
 }
 
 export interface FontRegistrationPayload {
@@ -52,7 +70,7 @@ export interface EditorSelectionState {
   fontSize: number;
   textColor: string;
   highlightColor: string;
-  indentChars: number; // 0, 2, or 4
+  indentChars: number;
   textAlign: 'left' | 'center' | 'right';
   bulletList: boolean;
   orderedList: boolean;
@@ -136,6 +154,11 @@ export interface AndroidBridgeApi {
   onRequestStickerSettings(stickerId: string, styleJson: string): void;
   onTogglePlayAudio(audioId: string, fileName: string): void;
   onPageHeightChanged(heightPx: number): void;
+  onHeaderTitleChanged(title: string): void;
+  onRequestEditDate(): void;
+  onRequestEditTags(): void;
+  onRequestEditLocation(): void;
+  onRequestEditWeather(): void;
 }
 
 declare global {
@@ -146,6 +169,8 @@ declare global {
       setTheme(themeJson: string): void;
       setPaperConfig(paperStyle: string, paperWidth: number, preserveExistingInk: boolean): void;
       setDefaultBodyFont(cssFamilyName: string): void;
+      setDefaultIndent(chars: number): void;
+      setReadHeader(headerJson: string): void;
       registerFonts(fontsJson: string): void;
       setReadOnly(readOnly: boolean): void;
       setPlayingAudio(audioId: string): void;

@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,12 +60,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.cnote.app.data.local.MediaStorageManager
-import com.cnote.app.ui.components.MOOD_EMOJI_OPTIONS
 import com.cnote.app.util.AudioVoiceManager
 import com.cnote.app.util.LocationWeatherHelper
+import com.cnote.app.util.WeatherOption
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 
 // 5 Dopamine Colors (Red, Green, Blue, Yellow, Purple)
 val DOPAMINE_TEXT_COLORS = listOf(
@@ -91,102 +91,87 @@ val EXTENDED_FINE_COLORS = listOf(
 )
 
 @Composable
-fun MoodPickerDialog(
-    currentMood: String,
-    onDismiss: () -> Unit,
-    onSelectMood: (String) -> Unit
-) {
-    var customEmoji by remember { mutableStateOf(currentMood) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("😊 心情") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val rows = MOOD_EMOJI_OPTIONS.chunked(5)
-                rows.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        row.forEach { emoji ->
-                            val selected = emoji == currentMood
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.primaryContainer
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                                    )
-                                    .clickable {
-                                        onSelectMood(emoji)
-                                        onDismiss()
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(emoji, fontSize = 23.sp)
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = customEmoji,
-                    onValueChange = { customEmoji = it.take(4) },
-                    label = { Text("自定义 Emoji") },
-                    singleLine = true
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                onSelectMood(customEmoji.trim())
-                onDismiss()
-            }) { Text("确定") }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                onSelectMood("")
-                onDismiss()
-            }) { Text("清除") }
-        }
-    )
-}
-
-@Composable
 fun LocationPickerDialog(
     currentLocation: String,
+    lastMapLat: Double?,
+    lastMapLon: Double?,
+    onSaveLastMapCoords: (Double, Double) -> Unit,
     onDismiss: () -> Unit,
-    onConfirmLocation: (String) -> Unit
+    onConfirmLocation: (location: String, syncedWeather: WeatherOption?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var locationInput by remember { mutableStateOf(currentLocation) }
+    var syncedWeather by remember { mutableStateOf<WeatherOption?>(null) }
     var isLocating by remember { mutableStateOf(false) }
     var showMapPicker by remember { mutableStateOf(false) }
+    var mapInitLat by remember { mutableDoubleStateOf(lastMapLat ?: LocationWeatherHelper.CHENGDU_LAT) }
+    var mapInitLon by remember { mutableDoubleStateOf(lastMapLon ?: LocationWeatherHelper.CHENGDU_LON) }
+    var mapReadyKey by remember { mutableIntStateOf(0) }
     var statusTip by remember { mutableStateOf<String?>(null) }
 
-    fun runAutoLocate() {
+    fun runAutoLocate(alsoOpenMap: Boolean = false) {
         scope.launch {
             isLocating = true
             statusTip = null
             val res = LocationWeatherHelper.fetchCurrentLocation(context)
-            isLocating = false
             if (res != null) {
-                locationInput = res.displayName
+                mapInitLat = res.latitude
+                mapInitLon = res.longitude
+                onSaveLastMapCoords(res.latitude, res.longitude)
+                if (!alsoOpenMap) {
+                    locationInput = res.displayName
+                    syncedWeather = LocationWeatherHelper.fetchWeatherByCoords(res.latitude, res.longitude)
+                }
             } else {
-                statusTip = "未能获取定位，可手动输入或地图选点"
+                mapInitLat = lastMapLat ?: LocationWeatherHelper.CHENGDU_LAT
+                mapInitLon = lastMapLon ?: LocationWeatherHelper.CHENGDU_LON
+                if (!alsoOpenMap) statusTip = "未能获取定位，可地图选点或手动输入"
+            }
+            isLocating = false
+            if (alsoOpenMap) {
+                mapReadyKey++
+                showMapPicker = true
             }
         }
     }
 
+    var pendingOpenMapAfterPerm by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (ok) runAutoLocate() else statusTip = "未授予定位权限"
+        if (ok) {
+            runAutoLocate(alsoOpenMap = pendingOpenMapAfterPerm)
+        } else {
+            if (pendingOpenMapAfterPerm) {
+                mapInitLat = lastMapLat ?: LocationWeatherHelper.CHENGDU_LAT
+                mapInitLon = lastMapLon ?: LocationWeatherHelper.CHENGDU_LON
+                mapReadyKey++
+                showMapPicker = true
+            } else {
+                statusTip = "未授予定位权限"
+            }
+        }
+    }
+
+    fun requestLocationOrRun(openMap: Boolean) {
+        pendingOpenMapAfterPerm = openMap
+        val hasPerm = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasPerm) {
+            runAutoLocate(alsoOpenMap = openMap)
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            )
+        }
     }
 
     AlertDialog(
@@ -199,21 +184,7 @@ fun LocationPickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
-                        onClick = {
-                            val hasPerm = ContextCompat.checkSelfPermission(
-                                context, Manifest.permission.ACCESS_COARSE_LOCATION
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (hasPerm) {
-                                runAutoLocate()
-                            } else {
-                                permissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                        Manifest.permission.ACCESS_FINE_LOCATION
-                                    )
-                                )
-                            }
-                        },
+                        onClick = { requestLocationOrRun(openMap = false) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
@@ -225,7 +196,13 @@ fun LocationPickerDialog(
                     }
 
                     OutlinedButton(
-                        onClick = { showMapPicker = !showMapPicker },
+                        onClick = {
+                            if (showMapPicker) {
+                                showMapPicker = false
+                            } else {
+                                requestLocationOrRun(openMap = true)
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
@@ -235,7 +212,11 @@ fun LocationPickerDialog(
 
                 if (showMapPicker) {
                     InlineOsmMapPicker(
+                        keyToken = mapReadyKey,
+                        initialLat = mapInitLat,
+                        initialLon = mapInitLon,
                         onPickLatLon = { lat, lon ->
+                            onSaveLastMapCoords(lat, lon)
                             scope.launch {
                                 val resolved = LocationWeatherHelper.reverseGeocode(context, lat, lon)
                                     ?: String.format("%.4f, %.4f", lat, lon)
@@ -248,10 +229,18 @@ fun LocationPickerDialog(
                 OutlinedTextField(
                     value = locationInput,
                     onValueChange = { locationInput = it },
-                    label = { Text("位置名称") },
+                    label = { Text("位置") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                syncedWeather?.let { w ->
+                    Text(
+                        text = "${w.icon} ${w.label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 statusTip?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
@@ -260,13 +249,13 @@ fun LocationPickerDialog(
         },
         confirmButton = {
             Button(onClick = {
-                onConfirmLocation(locationInput.trim())
+                onConfirmLocation(locationInput.trim(), syncedWeather)
                 onDismiss()
             }) { Text("确定") }
         },
         dismissButton = {
             TextButton(onClick = {
-                onConfirmLocation("")
+                onConfirmLocation("", null)
                 onDismiss()
             }) { Text("清除") }
         }
@@ -276,9 +265,12 @@ fun LocationPickerDialog(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun InlineOsmMapPicker(
+    keyToken: Int,
+    initialLat: Double,
+    initialLon: Double,
     onPickLatLon: (Double, Double) -> Unit
 ) {
-    val html = remember {
+    val html = remember(keyToken, initialLat, initialLon) {
         """
         <!doctype html><html><head>
         <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
@@ -288,15 +280,15 @@ private fun InlineOsmMapPicker(
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
           if (typeof L !== 'undefined') {
-            var map = L.map('map').setView([31.2304, 121.4737], 11);
+            var map = L.map('map').setView([$initialLat, $initialLon], 12);
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
-            var marker = L.marker([31.2304, 121.4737]).addTo(map);
+            var marker = L.marker([$initialLat, $initialLon]).addTo(map);
             map.on('click', function(e) {
               marker.setLatLng(e.latlng);
               if (window.MapBridge) window.MapBridge.onPick(e.latlng.lat, e.latlng.lng);
             });
           } else {
-            document.body.innerHTML = '<div style="padding:16px;font-size:13px;color:#666;">离线状态无法加载地图瓦片，请手动输入位置</div>';
+            document.body.innerHTML = '<div style="padding:16px;font-size:13px;color:#666;">离线状态无法加载地图</div>';
           }
         </script></body></html>
         """.trimIndent()
@@ -327,6 +319,9 @@ private fun InlineOsmMapPicker(
                 )
                 loadDataWithBaseURL("https://unpkg.com/", html, "text/html", "UTF-8", null)
             }
+        },
+        update = { wv ->
+            wv.loadDataWithBaseURL("https://unpkg.com/", html, "text/html", "UTF-8", null)
         }
     )
 }
@@ -335,14 +330,16 @@ private fun InlineOsmMapPicker(
 fun WeatherPickerDialog(
     currentIcon: String,
     currentLabel: String,
+    onSaveLastMapCoords: (Double, Double) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
-    onConfirmWeather: (icon: String, label: String) -> Unit
+    onConfirmWeather: (icon: String, label: String, syncedLocation: String?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var selectedIcon by remember { mutableStateOf(currentIcon) }
     var labelInput by remember { mutableStateOf(currentLabel) }
+    var syncedLocation by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var statusTip by remember { mutableStateOf<String?>(null) }
 
@@ -351,17 +348,19 @@ fun WeatherPickerDialog(
             isLoading = true
             statusTip = null
             val loc = LocationWeatherHelper.fetchCurrentLocation(context)
-            val weather = if (loc != null) {
-                LocationWeatherHelper.fetchWeatherByCoords(loc.latitude, loc.longitude)
-            } else {
-                null
+            if (loc != null) {
+                onSaveLastMapCoords(loc.latitude, loc.longitude)
+                syncedLocation = loc.displayName
             }
+            val lat = loc?.latitude ?: LocationWeatherHelper.CHENGDU_LAT
+            val lon = loc?.longitude ?: LocationWeatherHelper.CHENGDU_LON
+            val weather = LocationWeatherHelper.fetchWeatherByCoords(lat, lon)
             isLoading = false
             if (weather != null) {
                 selectedIcon = weather.icon
                 labelInput = weather.label
             } else {
-                statusTip = "未能自动获取天气，可直接点选图标"
+                statusTip = "未能自动获取天气"
             }
         }
     }
@@ -401,7 +400,7 @@ fun WeatherPickerDialog(
                     if (isLoading) {
                         CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("🎯 自动获取天气", fontSize = 13.sp)
+                        Text("🎯 自动获取", fontSize = 13.sp)
                     }
                 }
 
@@ -439,10 +438,18 @@ fun WeatherPickerDialog(
                 OutlinedTextField(
                     value = labelInput,
                     onValueChange = { labelInput = it },
-                    label = { Text("天气备注 / 温度") },
+                    label = { Text("天气详情") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                syncedLocation?.takeIf { it.isNotBlank() }?.let { locStr ->
+                    Text(
+                        text = "📍${LocationWeatherHelper.extractCityDisplay(locStr)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 statusTip?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
@@ -451,13 +458,13 @@ fun WeatherPickerDialog(
         },
         confirmButton = {
             Button(onClick = {
-                onConfirmWeather(selectedIcon, labelInput.trim())
+                onConfirmWeather(selectedIcon, labelInput.trim(), syncedLocation)
                 onDismiss()
             }) { Text("确定") }
         },
         dismissButton = {
             TextButton(onClick = {
-                onConfirmWeather("", "")
+                onConfirmWeather("", "", null)
                 onDismiss()
             }) { Text("清除") }
         }
@@ -574,7 +581,7 @@ fun VoiceRecorderDialog(
                         if (name != null) onRecorded(name, dur)
                         onDismiss()
                     }
-                ) { Text("完成插入") }
+                ) { Text("插入") }
             } else {
                 Button(onClick = {
                     val granted = ContextCompat.checkSelfPermission(
@@ -582,7 +589,7 @@ fun VoiceRecorderDialog(
                     ) == PackageManager.PERMISSION_GRANTED
                     if (granted) beginRecording()
                     else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                }) { Text("开始录音") }
+                }) { Text("录音") }
             }
         },
         dismissButton = {
@@ -615,7 +622,6 @@ fun DopamineColorPickerDialog(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Default (Black for text / Transparent for background)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.clickable {
@@ -674,7 +680,7 @@ fun DopamineColorPickerDialog(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     TextButton(onClick = { showMoreColors = !showMoreColors }) {
-                        Text(if (showMoreColors) "收起更多配色" else "🎨 更多配色")
+                        Text(if (showMoreColors) "收起" else "更多")
                     }
                 }
 

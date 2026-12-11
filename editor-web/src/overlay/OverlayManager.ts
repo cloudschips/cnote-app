@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import type { ImageWrapMode, StickerAttrs } from '../types';
+import type { ImageFloatSide, ImageWrapMode, StickerAttrs } from '../types';
 import type { ResizableImageAttrs } from '../extensions/ResizableImage';
 import {
   findActiveStickerAtSelection,
@@ -12,11 +12,8 @@ interface WrapOption {
 }
 
 const WRAP_OPTIONS: WrapOption[] = [
-  { mode: 'inline', label: '嵌入' },
   { mode: 'block', label: '上下' },
-  { mode: 'float-left', label: '左环绕' },
-  { mode: 'float-right', label: '右环绕' },
-  { mode: 'overlay', label: '悬浮' }
+  { mode: 'wrap', label: '环绕' }
 ];
 
 export class OverlayManager {
@@ -34,7 +31,6 @@ export class OverlayManager {
 
   private imageBox: HTMLDivElement;
   private imageToolbar: HTMLDivElement;
-  private dropIndicator: HTMLDivElement;
 
   private isReadOnly = false;
   private isExportMode = false;
@@ -56,7 +52,7 @@ export class OverlayManager {
     this.stickerGearBtn.type = 'button';
     this.stickerGearBtn.className = 'cnote-overlay-btn cnote-sticker-gear-btn';
     this.stickerGearBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 
     this.stickerDeleteBtn = document.createElement('button');
     this.stickerDeleteBtn.type = 'button';
@@ -93,7 +89,7 @@ export class OverlayManager {
     const dragSurface = document.createElement('div');
     dragSurface.className = 'cnote-img-drag-surface';
     this.imageBox.appendChild(dragSurface);
-    this.bindImageDrag(dragSurface);
+    this.bindRealtimeImageDrag(dragSurface);
 
     (['nw', 'ne', 'sw', 'se'] as const).forEach((corner) => {
       const handle = document.createElement('div');
@@ -106,15 +102,11 @@ export class OverlayManager {
     this.imageToolbar.className = 'cnote-img-toolbar';
     this.buildImageToolbar();
 
-    this.dropIndicator = document.createElement('div');
-    this.dropIndicator.className = 'cnote-drop-indicator';
-
     this.overlayLayer.append(
       this.stickerGearBtn,
       this.stickerDeleteBtn,
       this.imageBox,
-      this.imageToolbar,
-      this.dropIndicator
+      this.imageToolbar
     );
 
     this.bindGlobalClicks();
@@ -154,7 +146,6 @@ export class OverlayManager {
     this.stickerDeleteBtn.style.display = 'none';
     this.imageBox.style.display = 'none';
     this.imageToolbar.style.display = 'none';
-    this.dropIndicator.style.display = 'none';
   }
 
   private bindGlobalClicks(): void {
@@ -162,7 +153,7 @@ export class OverlayManager {
       const target = e.target as HTMLElement | null;
       if (!target) return;
 
-      // Tap inline voice speaker to play/pause
+      // Inline voice playback works in both reading and editing modes
       const voiceEl = target.closest('span[data-cnote-voice="true"]') as HTMLElement | null;
       if (voiceEl) {
         e.preventDefault();
@@ -188,6 +179,9 @@ export class OverlayManager {
         this.activeImageId = imgId;
         this.activeStickerId = null;
         this.refresh();
+        if (imgId) {
+          this.startLongPressDirectDrag(imgEl, imgId, e);
+        }
         return;
       }
 
@@ -196,6 +190,72 @@ export class OverlayManager {
         this.refresh();
       }
     });
+  }
+
+  /**
+   * Allows long-pressing directly on an image to drag it immediately with live text reflow!
+   */
+  private startLongPressDirectDrag(
+    imgEl: HTMLElement,
+    imageId: string,
+    startEvent: PointerEvent
+  ): void {
+    let dragging = false;
+    let lastUpdateAt = 0;
+
+    const timer = window.setTimeout(() => {
+      dragging = true;
+      this.imageBox.classList.add('is-dragging');
+    }, 220);
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragging) return;
+      ev.preventDefault();
+      const now = performance.now();
+      if (now - lastUpdateAt < 50) return;
+      lastUpdateAt = now;
+      this.relocateImageLive(imageId, ev.clientX, ev.clientY);
+    };
+
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      this.imageBox.classList.remove('is-dragging');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', cleanup);
+      window.removeEventListener('pointercancel', cleanup);
+    };
+
+    try {
+      imgEl.setPointerCapture(startEvent.pointerId);
+    } catch {
+      // ignore if capture unavailable
+    }
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', cleanup);
+    window.addEventListener('pointercancel', cleanup);
+  }
+
+  private relocateImageLive(imageId: string, clientX: number, clientY: number): void {
+    const attrs = this.findImageAttrs(imageId);
+    if (!attrs) return;
+
+    const sheetRect = this.paperSheet.getBoundingClientRect();
+    const scale = this.getScale();
+    const relX = (clientX - sheetRect.left) / scale;
+    const autoSide: ImageFloatSide = relX < this.getPaperWidth() / 2 ? 'left' : 'right';
+
+    const posInfo = this.editor.view.posAtCoords({ left: clientX, top: clientY });
+    if (posInfo) {
+      this.editor.commands.moveResizableImageToPos(
+        imageId,
+        posInfo.pos,
+        attrs.wrapMode === 'wrap' ? autoSide : attrs.floatSide
+      );
+      requestAnimationFrame(() => this.refresh());
+    } else if (attrs.wrapMode === 'wrap' && autoSide !== attrs.floatSide) {
+      this.editor.commands.updateResizableImage(imageId, { floatSide: autoSide });
+      requestAnimationFrame(() => this.refresh());
+    }
   }
 
   private syncActiveStickerFromSelection(): void {
@@ -264,19 +324,13 @@ export class OverlayManager {
       maxRight = r.right;
     }
 
-    const gearLeft = (minLeft - sheetRect.left) / scale - 9;
-    const gearTop = (minTop - sheetRect.top) / scale - 11;
-
-    const delLeft = (maxRight - sheetRect.left) / scale - 10;
-    const delTop = (minTop - sheetRect.top) / scale - 11;
-
     this.stickerGearBtn.style.display = 'flex';
-    this.stickerGearBtn.style.left = `${Math.max(2, gearLeft)}px`;
-    this.stickerGearBtn.style.top = `${Math.max(2, gearTop)}px`;
+    this.stickerGearBtn.style.left = `${Math.max(2, (minLeft - sheetRect.left) / scale - 9)}px`;
+    this.stickerGearBtn.style.top = `${Math.max(2, (minTop - sheetRect.top) / scale - 11)}px`;
 
     this.stickerDeleteBtn.style.display = 'flex';
-    this.stickerDeleteBtn.style.left = `${Math.min(paperWidth - 24, delLeft)}px`;
-    this.stickerDeleteBtn.style.top = `${Math.max(2, delTop)}px`;
+    this.stickerDeleteBtn.style.left = `${Math.min(paperWidth - 24, (maxRight - sheetRect.left) / scale - 10)}px`;
+    this.stickerDeleteBtn.style.top = `${Math.max(2, (minTop - sheetRect.top) / scale - 11)}px`;
   }
 
   private positionImageOverlay(): void {
@@ -314,9 +368,9 @@ export class OverlayManager {
     this.imageBox.style.height = `${height}px`;
 
     this.imageToolbar.style.display = 'flex';
-    const tbTop = top > 44 ? top - 38 : top + height + 8;
+    const tbTop = top > 42 ? top - 36 : top + height + 8;
     this.imageToolbar.style.top = `${Math.max(4, tbTop)}px`;
-    this.imageToolbar.style.left = `${Math.max(8, Math.min(paperWidth - 296, left + width / 2 - 144))}px`;
+    this.imageToolbar.style.left = `${Math.max(8, Math.min(paperWidth - 165, left + width / 2 - 78))}px`;
 
     const buttons = this.imageToolbar.querySelectorAll<HTMLButtonElement>('button[data-mode]');
     buttons.forEach((btn) => {
@@ -336,7 +390,7 @@ export class OverlayManager {
         e.stopPropagation();
         if (!this.activeImageId) return;
         const patch: Partial<ResizableImageAttrs> = { wrapMode: opt.mode };
-        if (opt.mode === 'overlay') {
+        if (opt.mode === 'wrap') {
           const imgEl = this.paperSheet.querySelector(
             `img[data-image-id="${CSS.escape(this.activeImageId)}"]`
           ) as HTMLElement | null;
@@ -344,8 +398,8 @@ export class OverlayManager {
             const scale = this.getScale();
             const sheetRect = this.paperSheet.getBoundingClientRect();
             const imgRect = imgEl.getBoundingClientRect();
-            patch.posX = Math.max(8, Math.round((imgRect.left - sheetRect.left) / scale));
-            patch.posY = Math.max(8, Math.round((imgRect.top - sheetRect.top) / scale));
+            const centerX = (imgRect.left + imgRect.width / 2 - sheetRect.left) / scale;
+            patch.floatSide = centerX < this.getPaperWidth() / 2 ? 'left' : 'right';
           }
         }
         this.editor.commands.updateResizableImage(this.activeImageId, patch);
@@ -380,7 +434,7 @@ export class OverlayManager {
 
       const imageId = this.activeImageId;
       const startX = startEvent.clientX;
-      const initialWidth = attrs.width || 220;
+      const initialWidth = attrs.width || 200;
       const dir = corner === 'nw' || corner === 'sw' ? -1 : 1;
       const scale = this.getScale();
       const maxWidth = this.getPaperWidth() - 56;
@@ -415,77 +469,31 @@ export class OverlayManager {
     });
   }
 
-  private bindImageDrag(surface: HTMLElement): void {
+  private bindRealtimeImageDrag(surface: HTMLElement): void {
     surface.addEventListener('pointerdown', (startEvent) => {
       startEvent.preventDefault();
       startEvent.stopPropagation();
       if (!this.activeImageId) return;
-      const attrs = this.findImageAttrs(this.activeImageId);
-      if (!attrs) return;
 
       const imageId = this.activeImageId;
-      const scale = this.getScale();
-      const paperWidth = this.getPaperWidth();
-      const startX = startEvent.clientX;
-      const startY = startEvent.clientY;
-      const initPosX = attrs.posX || 40;
-      const initPosY = attrs.posY || 40;
-      let latestTargetPos: number | null = null;
-      let moved = false;
+      let lastUpdateAt = 0;
 
       surface.setPointerCapture(startEvent.pointerId);
+      this.imageBox.classList.add('is-dragging');
 
       const onMove = (moveEvent: PointerEvent) => {
-        const dxPx = (moveEvent.clientX - startX) / scale;
-        const dyPx = (moveEvent.clientY - startY) / scale;
-        if (Math.abs(dxPx) > 4 || Math.abs(dyPx) > 4) moved = true;
-        if (!moved) return;
-
-        if (attrs.wrapMode === 'overlay') {
-          const nextX = Math.max(8, Math.min(paperWidth - attrs.width - 8, Math.round(initPosX + dxPx)));
-          const nextY = Math.max(8, Math.round(initPosY + dyPx));
-          const imgEl = this.paperSheet.querySelector(
-            `img[data-image-id="${CSS.escape(imageId)}"]`
-          ) as HTMLElement | null;
-          if (imgEl) {
-            imgEl.style.left = `${nextX}px`;
-            imgEl.style.top = `${nextY}px`;
-            this.positionImageOverlay();
-          }
-        } else {
-          const posInfo = this.editor.view.posAtCoords({
-            left: moveEvent.clientX,
-            top: moveEvent.clientY
-          });
-          if (posInfo) {
-            latestTargetPos = posInfo.pos;
-            const coords = this.editor.view.coordsAtPos(posInfo.pos);
-            const sheetRect = this.paperSheet.getBoundingClientRect();
-            this.dropIndicator.style.display = 'block';
-            this.dropIndicator.style.left = `${(coords.left - sheetRect.left) / scale}px`;
-            this.dropIndicator.style.top = `${(coords.top - sheetRect.top) / scale}px`;
-            this.dropIndicator.style.height = `${Math.max(18, (coords.bottom - coords.top) / scale)}px`;
-          }
-        }
+        const now = performance.now();
+        if (now - lastUpdateAt < 50) return;
+        lastUpdateAt = now;
+        this.relocateImageLive(imageId, moveEvent.clientX, moveEvent.clientY);
       };
 
       const onUp = (upEvent: PointerEvent) => {
+        this.imageBox.classList.remove('is-dragging');
         surface.removeEventListener('pointermove', onMove);
         surface.removeEventListener('pointerup', onUp);
         surface.removeEventListener('pointercancel', onUp);
-        this.dropIndicator.style.display = 'none';
-        if (!moved) return;
-
-        if (attrs.wrapMode === 'overlay') {
-          const dxPx = (upEvent.clientX - startX) / scale;
-          const dyPx = (upEvent.clientY - startY) / scale;
-          const nextX = Math.max(8, Math.min(paperWidth - attrs.width - 8, Math.round(initPosX + dxPx)));
-          const nextY = Math.max(8, Math.round(initPosY + dyPx));
-          this.editor.commands.updateResizableImage(imageId, { posX: nextX, posY: nextY });
-        } else if (latestTargetPos !== null) {
-          this.editor.commands.moveResizableImageToPos(imageId, latestTargetPos);
-        }
-        requestAnimationFrame(() => this.refresh());
+        this.relocateImageLive(imageId, upEvent.clientX, upEvent.clientY);
       };
 
       surface.addEventListener('pointermove', onMove);

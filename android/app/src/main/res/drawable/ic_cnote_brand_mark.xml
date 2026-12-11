@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="90dp"
+    android:height="68dp"
+    android:viewportWidth="90"
+    android:viewportHeight="68">
+
+    <!-- Tight-cropped transparent Cnote brand emblem (1:1 identical geometry to ic_launcher_foreground) -->
+    <group
+        android:translateX="-8.0"
+        android:translateY="-20.0">
+
+        <!-- Soft ambient drop shadow -->
+        <group android:translateY="1.4">
+            <path
+                android:fillColor="#26081426"
+                android:pathData="M11.32,53.00 A30.7,30.7 0 0,1 60.90,29.81 A5.2,5.2 0 0,1 54.50,38.00 A20.3,20.3 0 0,0 21.72,53.00 Z" />
+            <path
+                android:fillColor="#26081426"
+                android:pathData="M11.32,55.00 A30.7,30.7 0 0,0 60.90,78.19 A5.2,5.2 0 0,0 54.50,70.00 A20.3,20.3 0 0,1 21.72,55.00 Z" />
+            <path
+                android:fillColor="#28081426"
+                android:pathData="M37.5,44.8 L40.6,44.8 L40.6,46.4 C41.6,45.0 43.1,44.4 44.8,44.4 C47.7,44.4 49.5,46.4 49.5,49.8 L49.5,59.0 L46.2,59.0 L46.2,50.3 C46.2,48.4 45.2,47.4 43.6,47.4 C41.9,47.4 40.8,48.5 40.8,50.5 L40.8,59.0 L37.5,59.0 Z" />
+            <path
+                android:fillColor="#28081426"
+                android:fillType="evenOdd"
+                android:pathData="M59.1,44.4 A6.8,7.4 0 1,1 59.1,59.2 A6.8,7.4 0 1,1 59.1,44.4 Z M59.1,47.5 A3.6,4.3 0 1,0 59.1,56.1 A3.6,4.3 0 1,0 59.1,47.5 Z" />
+            <path
+                android:fillColor="#2C081426"
+                android:pathData="M70.8,40.5 L74.1,40.5 L74.1,44.8 L78.0,44.8 L78.0,47.6 L74.1,47.6 L74.1,54.6 C74.1,55.9 74.7,56.4 76.1,56.4 L78.2,56.4 L78.2,59.1 L75.5,59.1 C72.1,59.1 70.8,57.7 70.8,54.6 L70.8,47.6 L68.4,47.6 L68.4,44.8 L70.8,44.8 Z" />
+            <path
+                android:fillColor="#38081426"
+                android:fillType="evenOdd"
+                android:pathData="M94.51,53.00 A6.7,7.4 0 1,0 93.45,55.94 L90.88,54.20 A3.6,4.3 0 0,1 84.44,53.00 Z M84.47,50.50 A3.6,4.3 0 0,1 91.33,50.50 Z" />
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M38.9,63.4 L93.0,63.4"
+                android:strokeColor="#34081426"
+                android:strokeLineCap="round"
+                android:strokeWidth="3.2" />
+        </group>
+
+        <!-- Upper Half of C: Blue -->
+        <path android:pathData="M11.32,53.00 A30.7,30.7 0 0,1 60.90,29.81 A5.2,5.2 0 0,1 54.50,38.00 A20.3,20.3 0 0,0 21.72,53.00 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="58"
+                    android:endY="53"
+                    android:startX="14"
+                    android:startY="24"
+                    android:type="linear">
+                    <item android:color="#2692FF" android:offset="0.0" />
+                    <item android:color="#006FCD" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Lower Half of C: Green -->
+        <path android:pathData="M11.32,55.00 A30.7,30.7 0 0,0 60.90,78.19 A5.2,5.2 0 0,0 54.50,70.00 A20.3,20.3 0 0,1 21.72,55.00 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="58"
+                    android:endY="84"
+                    android:startX="14"
+                    android:startY="55"
+                    android:type="linear">
+                    <item android:color="#19C37D" android:offset="0.0" />
+                    <item android:color="#009B4D" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- n — 红 -->
+        <path
+            android:fillColor="#E51937"
+            android:pathData="M37.5,44.8 L40.6,44.8 L40.6,46.4 C41.6,45.0 43.1,44.4 44.8,44.4 C47.7,44.4 49.5,46.4 49.5,49.8 L49.5,59.0 L46.2,59.0 L46.2,50.3 C46.2,48.4 45.2,47.4 43.6,47.4 C41.9,47.4 40.8,48.5 40.8,50.5 L40.8,59.0 L37.5,59.0 Z" />
+
+        <!-- o — 蓝 -->
+        <path
+            android:fillColor="#0070F3"
+            android:fillType="evenOdd"
+            android:pathData="M59.1,44.4 A6.8,7.4 0 1,1 59.1,59.2 A6.8,7.4 0 1,1 59.1,44.4 Z M59.1,47.5 A3.6,4.3 0 1,0 59.1,56.1 A3.6,4.3 0 1,0 59.1,47.5 Z" />
+
+        <!-- t — 黄 -->
+        <path
+            android:fillColor="#F5C000"
+            android:pathData="M70.8,40.5 L74.1,40.5 L74.1,44.8 L78.0,44.8 L78.0,47.6 L74.1,47.6 L74.1,54.6 C74.1,55.9 74.7,56.4 76.1,56.4 L78.2,56.4 L78.2,59.1 L75.5,59.1 C72.1,59.1 70.8,57.7 70.8,54.6 L70.8,47.6 L68.4,47.6 L68.4,44.8 L70.8,44.8 Z" />
+
+        <!-- e — 白 -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M94.51,53.00 A6.7,7.4 0 1,0 93.45,55.94 L90.88,54.20 A3.6,4.3 0 0,1 84.44,53.00 Z M84.47,50.50 A3.6,4.3 0 0,1 91.33,50.50 Z"
+            android:strokeColor="#480F172A"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.35" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M94.51,53.00 A6.7,7.4 0 1,0 93.45,55.94 L90.88,54.20 A3.6,4.3 0 0,1 84.44,53.00 Z M84.47,50.50 A3.6,4.3 0 0,1 91.33,50.50 Z" />
+
+        <!-- Continuous Connected 4-Color Underline Bar (红 · 蓝 · 黄 · 白) -->
+        <path
+            android:fillColor="#480F172A"
+            android:pathData="M79.65,61.45 L93.00,61.45 A1.95,1.95 0 0,1 93.00,65.35 L79.65,65.35 Z" />
+        <path
+            android:fillColor="#E51937"
+            android:pathData="M38.90,62.00 L51.10,62.00 L51.10,64.80 L38.90,64.80 A1.40,1.40 0 0,1 38.90,62.00 Z" />
+        <path
+            android:fillColor="#0070F3"
+            android:pathData="M50.90,62.00 L67.35,62.00 L67.35,64.80 L50.90,64.80 Z" />
+        <path
+            android:fillColor="#F5C000"
+            android:pathData="M67.15,62.00 L79.85,62.00 L79.85,64.80 L67.15,64.80 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M79.65,62.00 L93.00,62.00 A1.40,1.40 0 0,1 93.00,64.80 L79.65,64.80 Z" />
+    </group>
+</vector>

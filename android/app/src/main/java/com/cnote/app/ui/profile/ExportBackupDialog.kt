@@ -166,7 +166,7 @@ fun SelectiveExportDialog(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${diary.moodEmoji} ${diary.title.ifBlank { diary.plainTextPreview.take(18).ifBlank { "无标题" } }}".trim(),
+                                    text = diary.title.ifBlank { diary.plainTextPreview.take(18).ifBlank { "无标题" } },
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

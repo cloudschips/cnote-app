@@ -45,6 +45,10 @@ class DiaryRepository(
         diaryDao.getById(id)
     }
 
+    suspend fun getLatestDiaryByDate(date: LocalDate): DiaryEntity? = withContext(Dispatchers.IO) {
+        diaryDao.getLatestByDate(date.toString())
+    }
+
     suspend fun getAllDiariesOnce(): List<DiaryEntity> = withContext(Dispatchers.IO) {
         diaryDao.getAllOnce()
     }
@@ -54,26 +58,33 @@ class DiaryRepository(
             diaryDao.getByDateRangeOnce(startDate, endDate)
         }
 
-    suspend fun createDraftDiary(entryDate: LocalDate = LocalDate.now()): DiaryEntity =
-        withContext(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            val entity = DiaryEntity(
-                id = UUID.randomUUID().toString(),
-                entryDate = entryDate.toString(),
-                title = "",
-                contentJson = EMPTY_DOC_JSON,
-                plainTextPreview = "",
-                wordCount = 0,
-                coverImageFileName = null,
-                createdAt = now,
-                updatedAt = now,
-                moodEmoji = "😊",
-                paperStyle = "white",
-                paperWidth = 420
-            )
-            diaryDao.upsert(entity)
-            entity
+    suspend fun createDraftDiary(
+        entryDate: LocalDate = LocalDate.now(),
+        defaultIndentChars: Int = 4
+    ): DiaryEntity = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val initialDoc = if (defaultIndentChars == 4 || defaultIndentChars == 2) {
+            """{"type":"doc","content":[{"type":"paragraph","attrs":{"indentChars":$defaultIndentChars}}]}"""
+        } else {
+            EMPTY_DOC_JSON
         }
+        val entity = DiaryEntity(
+            id = UUID.randomUUID().toString(),
+            entryDate = entryDate.toString(),
+            title = "",
+            contentJson = initialDoc,
+            plainTextPreview = "",
+            wordCount = 0,
+            coverImageFileName = null,
+            createdAt = now,
+            updatedAt = now,
+            tagsJson = "[]",
+            paperStyle = "white",
+            paperWidth = 420
+        )
+        diaryDao.upsert(entity)
+        entity
+    }
 
     suspend fun saveDiary(diary: DiaryEntity) = withContext(Dispatchers.IO) {
         diaryDao.upsert(diary.copy(updatedAt = System.currentTimeMillis()))

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="cBlue" x1="14" y1="24" x2="58" y2="53" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2692FF" />
+      <stop offset="100%" stop-color="#006FCD" />
+    </linearGradient>
+    <linearGradient id="cGreen" x1="14" y1="55" x2="58" y2="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#19C37D" />
+      <stop offset="100%" stop-color="#009B4D" />
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#081426" flood-opacity="0.28" />
+    </filter>
+  </defs>
+  <!-- Transparent Background · Split Two-Tone C (Blue Top / Green Bottom) + "note" (Red · Blue · Yellow · White) + Per-Letter Bars -->
+  <g transform="translate(1.1, 0)" filter="url(#shadow)">
+    <!-- Upper Half of C: Blue -->
+    <path d="M11.32,53.00 A30.7,30.7 0 0,1 60.90,29.81 A5.2,5.2 0 0,1 54.50,38.00 A20.3,20.3 0 0,0 21.72,53.00 Z" fill="url(#cBlue)" />
+    <!-- Lower Half of C: Green -->
+    <path d="M11.32,55.00 A30.7,30.7 0 0,0 60.90,78.19 A5.2,5.2 0 0,0 54.50,70.00 A20.3,20.3 0 0,1 21.72,55.00 Z" fill="url(#cGreen)" />
+
+    <!-- n — 红 -->
+    <path d="M37.5,44.8 L40.6,44.8 L40.6,46.4 C41.6,45.0 43.1,44.4 44.8,44.4 C47.7,44.4 49.5,46.4 49.5,49.8 L49.5,59.0 L46.2,59.0 L46.2,50.3 C46.2,48.4 45.2,47.4 43.6,47.4 C41.9,47.4 40.8,48.5 40.8,50.5 L40.8,59.0 L37.5,59.0 Z" fill="#E51937" />
+    <line x1="38.9" y1="63.4" x2="48.1" y2="63.4" stroke="#E51937" stroke-width="2.8" stroke-linecap="round" />
+
+    <!-- o — 蓝 -->
+    <path fill-rule="evenodd" d="M59.1,44.4 A6.8,7.4 0 1,1 59.1,59.2 A6.8,7.4 0 1,1 59.1,44.4 Z M59.1,47.5 A3.6,4.3 0 1,0 59.1,56.1 A3.6,4.3 0 1,0 59.1,47.5 Z" fill="#0070F3" />
+    <line x1="53.7" y1="63.4" x2="64.5" y2="63.4" stroke="#0070F3" stroke-width="2.8" stroke-linecap="round" />
+
+    <!-- t — 黄 -->
+    <path d="M70.8,40.5 L74.1,40.5 L74.1,44.8 L78.0,44.8 L78.0,47.6 L74.1,47.6 L74.1,54.6 C74.1,55.9 74.7,56.4 76.1,56.4 L78.2,56.4 L78.2,59.1 L75.5,59.1 C72.1,59.1 70.8,57.7 70.8,54.6 L70.8,47.6 L68.4,47.6 L68.4,44.8 L70.8,44.8 Z" fill="#F5C000" />
+    <line x1="70.2" y1="63.4" x2="77.0" y2="63.4" stroke="#F5C000" stroke-width="2.8" stroke-linecap="round" />
+
+    <!-- e — 白 (with crisp behind-fill contour for light-background readability) -->
+    <path d="M94.51,53.00 A6.7,7.4 0 1,0 93.45,55.94 L90.88,54.20 A3.6,4.3 0 0,1 84.44,53.00 Z M84.47,50.50 A3.6,4.3 0 0,1 91.33,50.50 Z" fill="none" stroke="#0F172A" stroke-opacity="0.28" stroke-width="1.35" stroke-linejoin="round" />
+    <path fill-rule="evenodd" d="M94.51,53.00 A6.7,7.4 0 1,0 93.45,55.94 L90.88,54.20 A3.6,4.3 0 0,1 84.44,53.00 Z M84.47,50.50 A3.6,4.3 0 0,1 91.33,50.50 Z" fill="#FFFFFF" />
+    <line x1="82.8" y1="63.4" x2="93.0" y2="63.4" stroke="#0F172A" stroke-opacity="0.28" stroke-width="3.9" stroke-linecap="round" />
+    <line x1="82.8" y1="63.4" x2="93.0" y2="63.4" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" />
+  </g>
+</svg>

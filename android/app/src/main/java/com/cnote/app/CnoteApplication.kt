@@ -3,6 +3,7 @@ package com.cnote.app
 import android.app.Application
 import android.webkit.WebView
 import com.cnote.app.data.local.CnoteDatabase
+import com.cnote.app.data.local.DiaryDraftManager
 import com.cnote.app.data.local.MediaStorageManager
 import com.cnote.app.data.repository.DiaryRepository
 import com.cnote.app.data.repository.SettingsRepository
@@ -22,6 +23,8 @@ class CnoteApplication : Application() {
         private set
     lateinit var mediaStorage: MediaStorageManager
         private set
+    lateinit var draftManager: DiaryDraftManager
+        private set
     lateinit var securityVault: SecurityVault
         private set
     lateinit var diaryRepository: DiaryRepository
@@ -38,6 +41,7 @@ class CnoteApplication : Application() {
 
         database = CnoteDatabase.create(this)
         mediaStorage = MediaStorageManager(this)
+        draftManager = DiaryDraftManager(this)
         securityVault = SecurityVault(this)
         diaryRepository = DiaryRepository(
             diaryDao = database.diaryDao(),

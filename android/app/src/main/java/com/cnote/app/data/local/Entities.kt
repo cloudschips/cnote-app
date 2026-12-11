@@ -20,7 +20,7 @@ data class DiaryEntity(
     val visibility: String = "shared",
     val createdAt: Long,
     val updatedAt: Long,
-    val moodEmoji: String = "",
+    val tagsJson: String = "[]",
     val locationName: String = "",
     val weatherIcon: String = "",
     val weatherLabel: String = "",

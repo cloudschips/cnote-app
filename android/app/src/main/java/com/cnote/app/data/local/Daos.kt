@@ -35,6 +35,9 @@ interface DiaryDao {
     @Query("SELECT * FROM diaries WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DiaryEntity?
 
+    @Query("SELECT * FROM diaries WHERE entryDate = :date ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun getLatestByDate(date: String): DiaryEntity?
+
     @Query("SELECT * FROM diaries ORDER BY entryDate DESC, updatedAt DESC")
     suspend fun getAllOnce(): List<DiaryEntity>
 

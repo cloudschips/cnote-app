@@ -1,181 +1,86 @@
 /* =====================================================================
-   Cnote Supplement Sticker (补充贴) — 6 Rich Scenic Animated Presets
-   Layered inline SVG textures + smooth CSS keyframe motion!
+   Cnote Supplement Sticker (补充贴) — Soft, Natural, Static Scenic Styles
+   Subtle borders & gentle translucent SVG textures that harmonize with paper.
    ===================================================================== */
 
 .cnote-sticker {
   display: inline;
-  padding: 2.5px 9px;
+  padding: 2px 8px;
   margin: 0 2px;
-  border-radius: 8px;
+  border-radius: 7px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  line-height: 1.78;
+  line-height: 1.76;
   position: relative;
-  min-width: 24px;
-  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+  min-width: 22px;
 }
 
-/* 1. 🌊 河流 (River — 流动水波 SVG 纹 + 水面微光) */
+/* 1. 🌊 河流 */
 .cnote-sticker--river {
-  background-color: #D8F1FF;
+  background-color: rgba(219, 241, 255, 0.72);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='24' viewBox='0 0 64 24'%3E%3Cpath d='M0 16 Q8 11 16 16 T32 16 T48 16 T64 16 L64 24 L0 24 Z' fill='rgba(56,189,248,0.22)'/%3E%3Cpath d='M0 20 Q8 16 16 20 T32 20 T48 20 T64 20 L64 24 L0 24 Z' fill='rgba(14,165,233,0.18)'/%3E%3C/svg%3E"),
-    linear-gradient(
-      115deg,
-      rgba(224, 245, 255, 0.92) 0%,
-      rgba(176, 226, 252, 0.88) 38%,
-      rgba(235, 249, 255, 0.96) 58%,
-      rgba(165, 220, 250, 0.88) 100%
-    );
-  background-size: 64px 22px, 240% 100%;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='24' viewBox='0 0 64 24'%3E%3Cpath d='M0 16 Q8 11 16 16 T32 16 T48 16 T64 16 L64 24 L0 24 Z' fill='rgba(56,189,248,0.16)'/%3E%3Cpath d='M0 20 Q8 16 16 20 T32 20 T48 20 T64 20 L64 24 L0 24 Z' fill='rgba(14,165,233,0.12)'/%3E%3C/svg%3E"),
+    linear-gradient(120deg, rgba(226, 245, 255, 0.78), rgba(196, 232, 252, 0.65));
+  background-size: 64px 22px, 100% 100%;
   background-repeat: repeat-x, no-repeat;
-  background-position: 0px 100%, 0% 50%;
-  border: 1.3px solid rgba(14, 132, 199, 0.58);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 1.5px 5px rgba(14, 116, 178, 0.16);
-  animation: cnoteRiverFlow 6s linear infinite;
+  background-position: 0 100%, 0 0;
+  border: 1px solid rgba(14, 132, 199, 0.22);
 }
 
-@keyframes cnoteRiverFlow {
-  0% {
-    background-position: 0px 100%, 0% 50%;
-    border-color: rgba(14, 132, 199, 0.5);
-  }
-  50% {
-    background-position: 32px 100%, 100% 50%;
-    border-color: rgba(2, 132, 199, 0.78);
-  }
-  100% {
-    background-position: 64px 100%, 0% 50%;
-    border-color: rgba(14, 132, 199, 0.5);
-  }
-}
-
-/* 2. 🌿 草地 (Meadow — 摇曳青草剪影 + 暖阳微风) */
+/* 2. 🌿 草地 */
 .cnote-sticker--meadow {
-  background-color: #E3F8DC;
+  background-color: rgba(230, 248, 224, 0.74);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='24' viewBox='0 0 56 24'%3E%3Cpath d='M4 24 Q6 14 2 9 Q9 15 10 24 M15 24 Q18 13 21 10 Q19 17 20 24 M28 24 Q26 15 24 11 Q31 16 33 24 M40 24 Q43 13 47 9 Q44 17 45 24 M51 24 Q53 16 55 12 L55 24 Z' fill='rgba(74,175,80,0.22)'/%3E%3Ccircle cx='12' cy='7' r='1.3' fill='rgba(250,204,21,0.55)'/%3E%3Ccircle cx='38' cy='6' r='1.1' fill='rgba(255,255,255,0.75)'/%3E%3C/svg%3E"),
-    linear-gradient(
-      125deg,
-      rgba(235, 252, 228, 0.95) 0%,
-      rgba(196, 240, 188, 0.90) 45%,
-      rgba(241, 253, 218, 0.95) 100%
-    );
-  background-size: 56px 24px, 220% 220%;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='24' viewBox='0 0 56 24'%3E%3Cpath d='M4 24 Q6 14 2 9 Q9 15 10 24 M15 24 Q18 13 21 10 Q19 17 20 24 M28 24 Q26 15 24 11 Q31 16 33 24 M40 24 Q43 13 47 9 Q44 17 45 24 M51 24 Q53 16 55 12 L55 24 Z' fill='rgba(74,175,80,0.16)'/%3E%3Ccircle cx='12' cy='7' r='1.1' fill='rgba(250,204,21,0.42)'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, rgba(236, 251, 230, 0.8), rgba(208, 242, 200, 0.65));
+  background-size: 56px 24px, 100% 100%;
   background-repeat: repeat-x, no-repeat;
-  background-position: 0px 100%, 0% 40%;
-  border: 1.3px solid rgba(67, 160, 71, 0.55);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 1.5px 5px rgba(56, 142, 60, 0.14);
-  animation: cnoteMeadowBreeze 5.5s ease-in-out infinite;
+  background-position: 0 100%, 0 0;
+  border: 1px solid rgba(67, 160, 71, 0.22);
 }
 
-@keyframes cnoteMeadowBreeze {
-  0%, 100% {
-    background-position: 0px 100%, 0% 40%;
-  }
-  50% {
-    background-position: 10px 100%, 100% 60%;
-  }
-}
-
-/* 3. 🌲 树林 (Forest — 松林剪影 + 林间斑驳日影) */
+/* 3. 🌲 树林 */
 .cnote-sticker--forest {
-  background-color: #C3E4CD;
+  background-color: rgba(202, 232, 212, 0.72);
   background-image:
-    radial-gradient(circle at 22% 30%, rgba(254, 249, 195, 0.52) 0%, transparent 40%),
-    radial-gradient(circle at 78% 68%, rgba(217, 249, 157, 0.44) 0%, transparent 42%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='26' viewBox='0 0 64 26'%3E%3Cpath d='M10 6 L3 17 H7 L2 26 H18 L13 17 H17 Z M32 9 L26 19 H29 L25 26 H39 L35 19 H38 Z M54 5 L47 16 H51 L46 26 H62 L57 16 H61 Z' fill='rgba(21,101,60,0.18)'/%3E%3C/svg%3E"),
-    linear-gradient(135deg, rgba(196, 232, 207, 0.94) 0%, rgba(154, 206, 174, 0.92) 100%);
-  background-size: 170% 170%, 170% 170%, 64px 26px, 100% 100%;
-  background-repeat: no-repeat, no-repeat, repeat-x, no-repeat;
-  background-position: 0% 20%, 100% 80%, 0px 100%, 0% 0%;
-  border: 1.3px solid rgba(27, 94, 58, 0.58);
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.6),
-    0 1.5px 5px rgba(20, 83, 45, 0.18);
-  animation: cnoteForestDapple 7.5s ease-in-out infinite;
+    radial-gradient(circle at 24% 32%, rgba(254, 249, 195, 0.36) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='26' viewBox='0 0 64 26'%3E%3Cpath d='M10 6 L3 17 H7 L2 26 H18 L13 17 H17 Z M32 9 L26 19 H29 L25 26 H39 L35 19 H38 Z M54 5 L47 16 H51 L46 26 H62 L57 16 H61 Z' fill='rgba(21,101,60,0.13)'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, rgba(206, 236, 216, 0.8), rgba(176, 218, 192, 0.68));
+  background-size: 100% 100%, 64px 26px, 100% 100%;
+  background-repeat: no-repeat, repeat-x, no-repeat;
+  background-position: 0 0, 0 100%, 0 0;
+  border: 1px solid rgba(27, 94, 58, 0.22);
 }
 
-@keyframes cnoteForestDapple {
-  0%, 100% {
-    background-position: 0% 20%, 100% 80%, 0px 100%, 0% 0%;
-  }
-  50% {
-    background-position: 85% 75%, 15% 25%, 0px 100%, 0% 0%;
-  }
-}
-
-/* 4. ☁️ 天空 (Sky — 漂浮白云 SVG + 晴空流光) */
+/* 4. ☁️ 天空 */
 .cnote-sticker--sky {
-  background-color: #DBEFFE;
+  background-color: rgba(224, 241, 255, 0.74);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='92' height='26' viewBox='0 0 92 26'%3E%3Cg fill='rgba(255,255,255,0.68)'%3E%3Ccircle cx='16' cy='15' r='5'/%3E%3Ccircle cx='22' cy='13' r='6.5'/%3E%3Ccircle cx='29' cy='15' r='4.5'/%3E%3Crect x='15' y='15' width='15' height='5' rx='2.5'/%3E%3Ccircle cx='62' cy='12' r='4'/%3E%3Ccircle cx='67' cy='10' r='5.5'/%3E%3Ccircle cx='73' cy='12' r='4'/%3E%3Crect x='61' y='12' width='13' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(125deg, #CDE9FE 0%, #EAF5FF 50%, #C2E2FF 100%);
-  background-size: 92px 26px, 220% 100%;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='92' height='26' viewBox='0 0 92 26'%3E%3Cg fill='rgba(255,255,255,0.62)'%3E%3Ccircle cx='16' cy='15' r='5'/%3E%3Ccircle cx='22' cy='13' r='6.5'/%3E%3Ccircle cx='29' cy='15' r='4.5'/%3E%3Crect x='15' y='15' width='15' height='5' rx='2.5'/%3E%3Ccircle cx='62' cy='12' r='4'/%3E%3Ccircle cx='67' cy='10' r='5.5'/%3E%3Ccircle cx='73' cy='12' r='4'/%3E%3Crect x='61' y='12' width='13' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(125deg, rgba(214, 237, 255, 0.76), rgba(240, 248, 255, 0.82));
+  background-size: 92px 26px, 100% 100%;
   background-repeat: repeat-x, no-repeat;
-  background-position: 0px 50%, 0% 50%;
-  border: 1.3px solid rgba(59, 130, 246, 0.48);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 1.5px 6px rgba(59, 130, 246, 0.14);
-  animation: cnoteSkyDrift 10s linear infinite;
+  background-position: 0 50%, 0 0;
+  border: 1px solid rgba(59, 130, 246, 0.2);
 }
 
-@keyframes cnoteSkyDrift {
-  0% {
-    background-position: 0px 50%, 0% 50%;
-  }
-  100% {
-    background-position: 92px 50%, 220% 50%;
-  }
-}
-
-/* 5. 🧵 布料补丁 (Fabric Patch — 亚麻格纹织布 + 虚线缝纫针脚 + 角标针线) */
+/* 5. 🧵 布料补丁 */
 .cnote-sticker--fabric {
-  background-color: #F4E7D3;
+  background-color: rgba(244, 233, 216, 0.78);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M0 6 H12 M6 0 V12' stroke='rgba(154,108,66,0.11)' stroke-width='0.8'/%3E%3Cpath d='M0 0 L12 12 M12 0 L0 12' stroke='rgba(180,132,86,0.06)' stroke-width='0.6'/%3E%3C/svg%3E"),
-    linear-gradient(120deg, rgba(255, 250, 240, 0.5) 0%, rgba(235, 214, 183, 0.45) 50%, rgba(255, 250, 240, 0.5) 100%);
-  background-size: 12px 12px, 200% 100%;
-  border: 1.6px dashed rgba(150, 100, 56, 0.78);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M0 6 H12 M6 0 V12' stroke='rgba(154,108,66,0.08)' stroke-width='0.8'/%3E%3C/svg%3E");
+  background-size: 12px 12px;
+  border: 1.1px dashed rgba(150, 100, 56, 0.34);
   border-radius: 5px;
-  box-shadow:
-    0 0 0 2.5px #F4E7D3,
-    0 2px 6px rgba(102, 70, 42, 0.16);
-  margin: 0 4px;
-  animation: cnoteFabricSheen 6.5s ease-in-out infinite;
+  box-shadow: 0 0 0 1.5px rgba(244, 233, 216, 0.6);
+  margin: 0 3px;
 }
 
-@keyframes cnoteFabricSheen {
-  0%, 100% {
-    background-position: 0 0, 0% 50%;
-  }
-  50% {
-    background-position: 0 0, 100% 50%;
-  }
-}
-
-/* 6. 💻 浅灰代码块 (Gray Code — 轻量代码块质感) */
+/* 6. 💻 浅灰代码块 */
 .cnote-sticker--gray_code {
-  background-color: #ECEEF2;
-  background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.35) 0px, rgba(148, 163, 184, 0.35) 3px, transparent 3px);
-  border: 1px solid #CFD5DF;
+  background-color: rgba(236, 238, 242, 0.8);
+  background-image: linear-gradient(90deg, rgba(148, 163, 184, 0.26) 0px, rgba(148, 163, 184, 0.26) 2.5px, transparent 2.5px);
+  border: 1px solid rgba(180, 188, 200, 0.32);
   border-radius: 5px;
-  padding: 2px 8px 2px 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  animation: cnoteCodePulse 5s ease-in-out infinite;
-}
-
-@keyframes cnoteCodePulse {
-  0%, 100% {
-    border-color: #CFD5DF;
-  }
-  50% {
-    border-color: #B4BECE;
-  }
+  padding: 1.5px 7px 1.5px 9px;
 }

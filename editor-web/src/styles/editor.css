@@ -76,50 +76,573 @@ body {
   transition: background-color 0.28s ease;
 }
 
-/* 5 Paper Styles & Subtle Non-Intrusive Textures */
+/* 5 Paper Styles & Refined Non-Intrusive Stationery Textures */
 .paper-sheet--white {
   background-color: #FDFDFB;
-  background-image: radial-gradient(rgba(0, 0, 0, 0.022) 0.5px, transparent 0.5px);
+}
+
+.paper-sheet--white #editor-mount {
+  background-image: radial-gradient(rgba(31, 35, 40, 0.032) 0.55px, transparent 0.55px);
   background-size: 16px 16px;
 }
 
 .paper-sheet--yellow {
   background-color: #FBF4DF;
+}
+
+.paper-sheet--yellow #editor-mount {
   background-image:
     repeating-linear-gradient(
       to bottom,
       transparent 0px,
-      transparent 30px,
-      rgba(165, 138, 92, 0.075) 30px,
-      rgba(165, 138, 92, 0.075) 31px
+      transparent 28.6px,
+      rgba(165, 138, 92, 0.14) 28.6px,
+      rgba(165, 138, 92, 0.14) 29.6px
     );
+  background-position: 0 2px;
 }
 
 .paper-sheet--green {
   background-color: #EDF6EC;
-  background-image: radial-gradient(rgba(45, 106, 79, 0.04) 0.7px, transparent 0.7px);
-  background-size: 18px 18px;
+}
+
+.paper-sheet--green #editor-mount {
+  background-image:
+    linear-gradient(to right, transparent 0px, rgba(45, 106, 79, 0.12) 0px, rgba(45, 106, 79, 0.12) 1px, transparent 1px),
+    radial-gradient(rgba(45, 106, 79, 0.068) 0.7px, transparent 0.7px);
+  background-size: 100% 100%, 18px 18px;
+  padding-left: 10px;
 }
 
 .paper-sheet--leaves {
   background-color: #FAF4EA;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='rgba(196,112,52,0.085)'%3E%3Cpath d='M126 18 C142 22 148 36 140 50 C128 46 120 34 126 18 Z'/%3E%3Cpath d='M18 118 C32 110 46 116 48 130 C34 134 22 130 18 118 Z'/%3E%3C/g%3E%3Cg stroke='rgba(160,90,40,0.09)' fill='none' stroke-width='1'%3E%3Cpath d='M126 18 L140 50'/%3E%3Cpath d='M18 118 L48 130'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 210px 210px;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140' viewBox='0 0 180 140'%3E%3Cg fill='rgba(196,112,52,0.11)' stroke='rgba(150,82,36,0.14)' stroke-width='0.9'%3E%3Cpath d='M148 10 C166 16 172 32 162 48 C148 42 140 28 148 10 Z'/%3E%3Cpath d='M122 24 C135 22 145 30 144 43 C132 42 122 35 122 24 Z'/%3E%3C/g%3E%3Cpath d='M148 10 L162 48 M122 24 L144 43' stroke='rgba(150,82,36,0.16)' stroke-width='0.8' fill='none'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='120' viewBox='0 0 160 120'%3E%3Cg fill='rgba(217,145,52,0.10)' stroke='rgba(160,96,38,0.13)' stroke-width='0.85'%3E%3Cpath d='M16 92 C32 82 48 88 52 104 C36 108 22 104 16 92 Z'/%3E%3C/g%3E%3Cpath d='M16 92 L52 104' stroke='rgba(160,96,38,0.15)' stroke-width='0.8' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, no-repeat;
+  background-position: right top, left bottom;
 }
 
 .paper-sheet--clouds {
   background-color: #F3F8FE;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' viewBox='0 0 220 180'%3E%3Cg fill='rgba(147,197,253,0.14)'%3E%3Ccircle cx='164' cy='34' r='12'/%3E%3Ccircle cx='178' cy='30' r='15'/%3E%3Ccircle cx='193' cy='35' r='11'/%3E%3Crect x='162' y='34' width='32' height='12' rx='6'/%3E%3Ccircle cx='34' cy='136' r='10'/%3E%3Ccircle cx='46' cy='132' r='13'/%3E%3Ccircle cx='58' cy='136' r='9'/%3E%3Crect x='33' y='136' width='26' height='10' rx='5'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 220px 180px;
+    linear-gradient(to bottom, rgba(191, 219, 254, 0.28) 0px, rgba(243, 248, 254, 0) 150px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='96' viewBox='0 0 220 96'%3E%3Cg fill='rgba(147,197,253,0.19)'%3E%3Ccircle cx='162' cy='28' r='16'/%3E%3Ccircle cx='182' cy='22' r='20'/%3E%3Ccircle cx='202' cy='30' r='14'/%3E%3Crect x='158' y='28' width='48' height='15' rx='7.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat, no-repeat;
+  background-position: top center, right top;
 }
 
 #editor-mount {
   position: relative;
   z-index: 1;
+}
+
+/* Structured Stationery Header Zones (标题区 / 位置天气区 / 日期区 / 标签区) */
+.read-header {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 18px;
+  padding-top: 8px;
+  padding-bottom: 12px;
+  border-top: 1px solid rgba(31, 35, 40, 0.12);
+  border-bottom: 3px double rgba(31, 35, 40, 0.18);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.paper-zone-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.paper-zone-top--meta-only {
+  align-items: center;
+}
+
+.paper-zone--title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.read-header-title,
+.paper-title-input {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--paper-ink);
+  word-break: break-word;
+}
+
+.paper-title-input {
+  display: block;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  min-height: 29px;
+  caret-color: var(--accent-color);
+}
+
+.paper-title-input::placeholder {
+  color: var(--paper-secondary-ink);
+  opacity: 0.48;
+  font-weight: 500;
+}
+
+.paper-zone--env {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  margin-top: 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(31, 35, 40, 0.13);
+  background: rgba(31, 35, 40, 0.028);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--paper-secondary-ink);
+  font-family: 'CnoteHei', sans-serif;
+  white-space: nowrap;
+}
+
+.paper-zone--env-edit {
+  padding: 2px 5px;
+  gap: 2px;
+}
+
+.paper-env-btn {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  margin: 0;
+  border-radius: 4px;
+  font-family: 'CnoteHei', sans-serif;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--paper-secondary-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, opacity 0.14s ease;
+}
+
+.paper-env-btn:active {
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.paper-env-btn.is-empty {
+  opacity: 0.45;
+}
+
+.paper-env-btn--weather {
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 3px;
+}
+
+.paper-env-dot {
+  opacity: 0.42;
+  user-select: none;
+}
+
+.paper-env-weather {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.paper-zone-bottom {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(31, 35, 40, 0.09);
+  font-size: 12px;
+  color: var(--paper-secondary-ink);
+  font-family: 'CnoteHei', sans-serif;
+}
+
+.paper-zone-bottom--solo {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.paper-zone-bottom.is-tags-expanded {
+  flex-wrap: wrap;
+  row-gap: 7px;
+}
+
+.paper-zone--date {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.paper-date-num {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--paper-ink);
+  opacity: 0.82;
+}
+
+.paper-date-week {
+  font-size: 11px;
+  color: var(--paper-secondary-ink);
+}
+
+.paper-date-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 2px 6px 2px 3px;
+  margin: -2px -4px -2px -3px;
+  border-radius: 6px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease;
+}
+
+.paper-date-btn:active {
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.paper-date-caret {
+  font-size: 10px;
+  color: var(--paper-secondary-ink);
+  opacity: 0.62;
+  margin-left: -1px;
+}
+
+.paper-zone-vsep {
+  width: 1px;
+  height: 12px;
+  flex-shrink: 0;
+  background: rgba(128, 128, 128, 0.28);
+}
+
+.paper-zone-bottom.is-tags-expanded .paper-zone-vsep {
+  display: none;
+}
+
+.paper-zone--tags {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.paper-zone-bottom.is-tags-expanded .paper-zone--tags {
+  flex: 1 0 100%;
+}
+
+.paper-tag-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px dashed rgba(128, 128, 128, 0.36);
+  background: rgba(128, 128, 128, 0.05);
+  color: var(--paper-secondary-ink);
+  font-family: 'CnoteHei', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.paper-tag-add-btn:active {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+/* Paper-Specific Stationery Zone Styling */
+/* 暖黄: Classic framed vintage diary header box above ruled writing lines */
+.paper-sheet--yellow .read-header {
+  background: rgba(165, 138, 92, 0.075);
+  border: 1.2px solid rgba(154, 122, 72, 0.32);
+  border-bottom: 3px double rgba(154, 122, 72, 0.44);
+  border-radius: 5px;
+  padding: 13px 14px 11px 14px;
+  margin-bottom: 16px;
+}
+
+.paper-sheet--yellow .paper-zone-bottom {
+  border-top: 1px dashed rgba(154, 122, 72, 0.30);
+}
+
+.paper-sheet--yellow .paper-zone--env {
+  border: 1px dashed rgba(148, 114, 62, 0.44);
+  background: rgba(255, 252, 240, 0.72);
+  border-radius: 4px;
+}
+
+.paper-sheet--yellow .paper-date-num {
+  font-family: 'CnoteSong', serif;
+  color: #5C4629;
+  opacity: 0.92;
+}
+
+.paper-sheet--yellow .paper-zone-vsep {
+  background: rgba(154, 122, 72, 0.34);
+}
+
+.paper-sheet--yellow .paper-tag-add-btn {
+  border-color: rgba(154, 122, 72, 0.42);
+  background: rgba(255, 252, 240, 0.55);
+}
+
+/* 护眼绿: Botanical notebook header panel with left accent bar */
+.paper-sheet--green .read-header {
+  background: rgba(45, 106, 79, 0.058);
+  border: 1px solid rgba(45, 106, 79, 0.18);
+  border-left: 3.5px solid rgba(45, 106, 79, 0.55);
+  border-radius: 3px 10px 10px 3px;
+  padding: 13px 14px 11px 14px;
+  margin-bottom: 18px;
+}
+
+.paper-sheet--green .paper-zone-bottom {
+  border-top: 1px solid rgba(45, 106, 79, 0.14);
+}
+
+.paper-sheet--green .paper-zone--env {
+  background: rgba(45, 106, 79, 0.085);
+  border: 1px solid rgba(45, 106, 79, 0.22);
+  border-radius: 999px;
+}
+
+.paper-sheet--green .paper-zone-vsep {
+  background: rgba(45, 106, 79, 0.26);
+}
+
+.paper-sheet--green .paper-tag-add-btn {
+  border-color: rgba(45, 106, 79, 0.34);
+  background: rgba(45, 106, 79, 0.06);
+}
+
+/* 落叶: Autumn literary letter header with warm sepia rules */
+.paper-sheet--leaves .read-header {
+  background: rgba(255, 250, 243, 0.55);
+  border-top: 2px solid rgba(160, 90, 40, 0.36);
+  border-bottom: 1.5px solid rgba(160, 90, 40, 0.28);
+  padding: 12px 6px 11px 6px;
+  margin-bottom: 18px;
+}
+
+.paper-sheet--leaves .paper-zone-bottom {
+  border-top: 1px solid rgba(160, 90, 40, 0.16);
+}
+
+.paper-sheet--leaves .paper-zone--env {
+  border: 1px solid rgba(160, 90, 40, 0.28);
+  background: rgba(255, 249, 240, 0.78);
+  border-radius: 5px;
+}
+
+.paper-sheet--leaves .paper-zone-vsep {
+  background: rgba(160, 90, 40, 0.28);
+}
+
+.paper-sheet--leaves .paper-tag-add-btn {
+  border-color: rgba(160, 90, 40, 0.36);
+  background: rgba(255, 249, 240, 0.65);
+}
+
+/* 云朵: Frosted sky-blue stationery card header */
+.paper-sheet--clouds .read-header {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(59, 130, 246, 0.19);
+  border-radius: 12px;
+  padding: 13px 14px 11px 14px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.06);
+}
+
+.paper-sheet--clouds .paper-zone-bottom {
+  border-top: 1px dashed rgba(59, 130, 246, 0.22);
+}
+
+.paper-sheet--clouds .paper-zone--env {
+  background: rgba(59, 130, 246, 0.075);
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  border-radius: 999px;
+}
+
+.paper-sheet--clouds .paper-zone-vsep {
+  background: rgba(59, 130, 246, 0.26);
+}
+
+.paper-sheet--clouds .paper-tag-add-btn {
+  border-color: rgba(59, 130, 246, 0.32);
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.read-tag-box {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  font-family: 'CnoteHei', sans-serif;
+  color: var(--tag-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.read-tag-box.is-expandable,
+.read-tag-box.is-editable {
+  cursor: pointer;
+}
+
+.read-tag-box-tip,
+.read-tag-box-tail {
+  display: block;
+  flex-shrink: 0;
+  height: 24px;
+}
+
+.read-tag-box-body {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.read-tag-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.read-tag-word {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.read-tag-ellipsis {
+  font-weight: 700;
+  opacity: 0.8;
+  letter-spacing: 0.5px;
+}
+
+/* Style 1: 吊牌 (tag) */
+.read-tag-box--tag.is-single-line .read-tag-box-body {
+  height: 24px;
+  padding: 0 9px 0 3px;
+  margin-left: -0.6px;
+  background: var(--tag-bg);
+  border-top: 1px solid var(--tag-border);
+  border-right: 1px solid var(--tag-border);
+  border-bottom: 1px solid var(--tag-border);
+  border-radius: 0 6px 6px 0;
+}
+
+.read-tag-box--tag.is-expanded .read-tag-box-body {
+  position: relative;
+  padding: 5px 10px 5px 18px;
+  background: var(--tag-bg);
+  border: 1px solid var(--tag-border);
+  border-radius: 6px;
+}
+
+.read-tag-box--tag.is-expanded .read-tag-box-body::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--paper-bg);
+  border: 1px solid var(--tag-border);
+}
+
+/* Style 2: 胶囊 (pill) */
+.read-tag-box--pill .read-tag-box-body {
+  background: var(--tag-bg);
+  border: 1px solid var(--tag-border);
+  border-radius: 999px;
+  padding: 3px 11px;
+}
+
+.read-tag-box--pill.is-expanded .read-tag-box-body {
+  border-radius: 12px;
+  padding: 5px 11px;
+}
+
+/* Style 3: 线框 (outline) */
+.read-tag-box--outline .read-tag-box-body {
+  background: transparent;
+  border: 1px solid var(--tag-border);
+  border-radius: 6px;
+  padding: 3px 10px;
+}
+
+/* Style 4: 下划线 (underline) */
+.read-tag-box--underline .read-tag-box-body {
+  background: transparent;
+  border-bottom: 1.8px solid var(--tag-solid);
+  border-radius: 0;
+  padding: 2px 4px 3px 4px;
+}
+
+/* Style 5: 丝带 (ribbon) */
+.read-tag-box--ribbon.is-single-line .read-tag-box-body {
+  height: 24px;
+  padding: 0 5px 0 10px;
+  margin-right: -0.6px;
+  background: var(--tag-bg);
+  border-top: 1px solid var(--tag-border);
+  border-left: 1px solid var(--tag-border);
+  border-bottom: 1px solid var(--tag-border);
+  border-radius: 5px 0 0 5px;
+}
+
+.read-tag-box--ribbon.is-expanded .read-tag-box-body {
+  padding: 5px 10px;
+  background: var(--tag-bg);
+  border: 1px solid var(--tag-border);
+  border-radius: 5px;
+}
+
+/* Style 6: 便签条 (soft_card) */
+.read-tag-box--soft_card .read-tag-box-body {
+  background: var(--tag-bg);
+  border-left: 3px solid var(--tag-solid);
+  border-radius: 0 6px 6px 0;
+  padding: 3px 10px 3px 9px;
 }
 
 .ProseMirror {
@@ -146,6 +669,11 @@ body {
   opacity: 0.55;
   pointer-events: none;
   height: 0;
+}
+
+.paper-sheet.is-readonly .ProseMirror p.is-editor-empty:first-child::before,
+body.export-mode .ProseMirror p.is-editor-empty:first-child::before {
+  display: none;
 }
 
 .ProseMirror ul,
@@ -295,6 +823,11 @@ body {
   border: 2px solid var(--accent-color);
   border-radius: 7px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+  transition: box-shadow 0.15s ease;
+}
+
+.cnote-img-selection-box.is-dragging {
+  box-shadow: 0 0 0 3px rgba(0, 111, 205, 0.25), 0 8px 22px rgba(0, 0, 0, 0.16);
 }
 
 .cnote-img-drag-surface {
